@@ -1,0 +1,137 @@
+package com.xiaoman.diary
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // 屏蔽系统状态栏，内容从屏幕顶端铺开，不再重叠
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView)?.apply {
+            hide(WindowInsetsCompat.Type.statusBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        setContent { DiaryApp() }
+    }
+}
+
+private val TAB_LABELS = listOf("写", "回看", "时间囊", "我的")
+
+@Composable
+fun DiaryApp() {
+    var tab by remember { mutableIntStateOf(0) }
+    var lastTab by remember { mutableIntStateOf(0) }
+    val direction = if (tab >= lastTab) 1 else -1
+    LaunchedEffect(tab) { lastTab = tab }
+
+    Box(Modifier.fillMaxSize().background(T.bg)) {
+        // 页面切换：横向滑动过渡，顺滑翻页感
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                (slideInHorizontally(initialOffsetX = { full -> full * direction }, animationSpec = tween(320)) +
+                    fadeIn(animationSpec = tween(260))) togetherWith
+                    (slideOutHorizontally(targetOffsetX = { full -> -full * direction }, animationSpec = tween(320)) +
+                        fadeOut(animationSpec = tween(200)))
+            },
+            label = "pageSwitch"
+        ) { target ->
+            Box(Modifier.fillMaxSize()) {
+                when (target) {
+                    0 -> WritePage()
+                    1 -> ReviewPage()
+                    2 -> TimeCapsulePage()
+                    else -> MinePage()
+                }
+            }
+        }
+
+        FloatingCapsuleBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+    }
+}
+
+@Composable
+private fun FloatingCapsuleBar(current: Int, barModifier: Modifier, onPick: (Int) -> Unit) {
+    // 胶囊平滑滑动
+    val offset by animateDpAsState(
+        targetValue = (current * 74).dp,
+        animationSpec = spring(stiffness = 300f, dampingRatio = 0.8f),
+        label = "capsuleSlide"
+    )
+    Box(
+        barModifier
+            .padding(bottom = 22.dp)
+            .shadow(10.dp, RoundedCornerShape(28.dp), ambientColor = T.deep.copy(0.25f))
+            .clip(RoundedCornerShape(28.dp))
+            .background(T.surface.copy(0.97f))
+            .height(62.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Box(
+            Modifier.offset(x = offset)
+                .width(74.dp).height(46.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(T.brand)
+                .zIndex(0f)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.zIndex(1f)) {
+            TAB_LABELS.forEachIndexed { i, label ->
+                val on = i == current
+                // 选中时弹一下：spring 轻微过冲再回落
+                val iconScale by animateFloatAsState(
+                    targetValue = if (on) 1f else 0.86f,
+                    animationSpec = spring(stiffness = 420f, dampingRatio = 0.45f),
+                    label = "capScale$i"
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(74.dp).height(46.dp)
+                        .clickable(interactionSource = null, indication = null) { onPick(i) },
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(Modifier.graphicsLayer(scaleX = iconScale, scaleY = iconScale)) {
+                        DiaryIcon(i, if (on) Color.White else T.sub, Modifier.size(21.dp))
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        label, fontSize = 10.sp,
+                        color = if (on) Color.White else T.sub,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+    }
+}

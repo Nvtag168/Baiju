@@ -1,0 +1,254 @@
+package com.ren.baiju
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.URL
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+
+/**
+ * 手机端同步：连电脑数据中心（同一 WiFi）。
+ * - 上传：把本机全量数据发给电脑，按"谁新听谁"合并
+ * - 下载：从电脑拉全量数据，按"谁新听谁"合并进本机
+ */
+object Sync {
+    const val DEFAULT_TOKEN = "shiri2026"
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE)
+
+    fun getHost(ctx: Context): String = prefs(ctx).getString("host", "172.27.146.44") ?: "172.27.146.44"
+    fun setHost(ctx: Context, host: String) { prefs(ctx).edit().putString("host", host.trim()).apply() }
+    fun getToken(ctx: Context): String = prefs(ctx).getString("token", DEFAULT_TOKEN) ?: DEFAULT_TOKEN
+    fun setToken(ctx: Context, token: String) { prefs(ctx).edit().putString("token", token.trim()).apply() }
+
+    /** 把用户输入（IP 或完整地址）规整成 base URL */
+    fun normalizeHost(input: String): String {
+        var h = input.trim()
+        if (h.isEmpty()) return ""
+        if (!h.startsWith("http://") && !h.startsWith("https://")) h = "http://$h"
+        h = h.trimEnd('/')
+        // 用户可能只填 IP，也可能带了 :8731
+        if (!h.contains(":8731")) {
+            // http://xxx -> http://xxx:8731
+            val idx = h.indexOf("//")
+            h = if (idx >= 0) h.substring(0, idx + 2) + h.substring(idx + 2) + ":8731"
+                else h + ":8731"
+        }
+        return h
+    }
+
+    sealed class Result {
+        data class Ok(val msg: String) : Result()
+        data class Fail(val msg: String) : Result()
+    }
+
+    private fun base(ctx: Context): String = normalizeHost(getHost(ctx))
+
+    /** 取手机当前所有 IPv4 的网段前缀（WiFi/热点/移动数据都算） */
+    private fun myIpPrefixes(): List<String> {
+        val out = mutableListOf<String>()
+        try {
+            val enums = NetworkInterface.getNetworkInterfaces() ?: return out
+            while (enums.hasMoreElements()) {
+                val ni = enums.nextElement()
+                if (!ni.isUp || ni.isLoopback) continue
+                val addrs = ni.inetAddresses ?: continue
+                while (addrs.hasMoreElements()) {
+                    val a = addrs.nextElement()
+                    if (a is Inet4Address && !a.isLoopbackAddress) {
+                        val ip = a.hostAddress ?: continue
+                        val parts = ip.split(".")
+                        if (parts.size == 4) {
+                            val prefix = parts.take(3).joinToString(".") + "."
+                            if (!out.contains(prefix)) out.add(prefix)
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {}
+        return out
+    }
+
+    /** 自动发现局域网里的电脑数据中心：扫本机所有网段 1..254，找到就填好地址 */
+    suspend fun discover(ctx: Context): Result = withContext(Dispatchers.IO) {
+        val prefixes = myIpPrefixes()
+        if (prefixes.isEmpty()) return@withContext Result.Fail("没读到手机 IP，先连上 WiFi 或热点")
+        val found = coroutineScope {
+            prefixes.flatMap { prefix ->
+                (1..254).map { i ->
+                    async(Dispatchers.IO) {
+                        val ip = "$prefix$i"
+                        try {
+                            val conn = URL("http://$ip:8731/api/ping").openConnection() as HttpURLConnection
+                            conn.connectTimeout = 500; conn.readTimeout = 500
+                            val ok = conn.responseCode == 200
+                            conn.disconnect()
+                            if (ok) ip else null
+                        } catch (e: Exception) { null }
+                    }
+                }
+            }.awaitAll().firstOrNull { it != null }
+        }
+        if (found != null) {
+            setHost(ctx, found)
+            Result.Ok("找到电脑：$found")
+        } else {
+            Result.Fail("没找到电脑，确认电脑端已启动且连同一热点")
+        }
+    }
+
+    /** 测试连接：ping */
+    suspend fun ping(ctx: Context): Result = withContext(Dispatchers.IO) {
+        try {
+            val b = base(ctx)
+            if (b.isEmpty()) return@withContext Result.Fail("还没填电脑地址")
+            val conn = URL("$b/api/ping").openConnection() as HttpURLConnection
+            conn.connectTimeout = 5000; conn.readTimeout = 5000
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code == 200) Result.Ok("连上了") else Result.Fail("连接失败($code)")
+        } catch (e: Exception) {
+            Result.Fail("连不上：${e.message ?: "未知错误"}")
+        }
+    }
+
+    /** 上传：把本机快照发给电脑，再把记忆浮现的照片一张张传上去 */
+    suspend fun upload(ctx: Context, repo: Repo): Result = withContext(Dispatchers.IO) {
+        try {
+            val b = base(ctx)
+            if (b.isEmpty()) return@withContext Result.Fail("还没填电脑地址")
+            val payload = JSONObject().apply {
+                put("action", "upload")
+                put("data", JSONObject(repo.snapshotAll()))
+            }
+            val json = payload.toString()
+            val conn = URL("$b/api/upload").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 8000; conn.readTimeout = 8000
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("X-Token", getToken(ctx))
+            conn.doOutput = true
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(json); it.flush() }
+            val code = conn.responseCode
+            val respText = if (code == 200) conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } else ""
+            conn.disconnect()
+            if (code != 200) return@withContext Result.Fail("上传失败($code)，检查口令")
+
+            // 电脑回执：它到底收到几条——出了问题不用猜
+            val got = try { JSONObject(respText).optJSONObject("got") } catch (e: Exception) { null }
+            val entGot = got?.optInt("entries", -1) ?: -1
+            val memGot = got?.optInt("memories", -1) ?: -1
+
+            val mems = repo.memories()
+            val shots = pushPhotos(ctx, repo, b)
+            when {
+                memGot == 0 && mems.isEmpty() ->
+                    Result.Ok("已上传到电脑：日记 ${if (entGot >= 0) entGot else "?"} 篇。这台手机里还没有拍过记忆浮现的照片")
+                memGot == 0 ->
+                    Result.Ok("已上传到电脑：日记 ${if (entGot >= 0) entGot else "?"} 篇。可手机上有 ${mems.size} 条记忆，电脑一条也没收到")
+                memGot > 0 ->
+                    Result.Ok("已上传到电脑：日记 ${if (entGot >= 0) entGot else "?"} 篇、记忆 $memGot 条，照片 $shots 张")
+                else ->
+                    Result.Ok("已上传到电脑，记忆 $memGot 条，照片 $shots 张")
+            }
+        } catch (e: Exception) {
+            Result.Fail("上传失败：${e.message ?: "未知错误"}")
+        }
+    }
+
+    /** 记忆浮现的照片：压到最长边 1600 再传，几十张也不会卡很久 */
+    private fun pushPhotos(ctx: Context, repo: Repo, base: String): Int {
+        var n = 0
+        for (m in repo.memories()) {
+            val f = File(m.path)
+            if (!f.exists() || f.length() == 0L) continue
+            try {
+                val b64 = Base64.encodeToString(shrink(f), Base64.NO_WRAP)
+                val payload = JSONObject().apply {
+                    put("action", "photo")
+                    put("name", f.name)
+                    put("data", b64)
+                }
+                val conn = URL("$base/api/photo").openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 8000; conn.readTimeout = 20000
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                conn.setRequestProperty("X-Token", getToken(ctx))
+                conn.doOutput = true
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()); it.flush() }
+                val code = conn.responseCode
+                conn.disconnect()
+                if (code == 200) n++
+            } catch (e: Exception) {
+                // 一张传失败不影响别的
+            }
+        }
+        return n
+    }
+
+    private fun shrink(f: File): ByteArray {
+        val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, probe)
+        var scale = 1
+        while (maxOf(probe.outWidth, probe.outHeight) / scale > 1600) scale *= 2
+        val bmp = BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = scale })
+            ?: return f.readBytes()
+        val out = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 78, out)
+        bmp.recycle()
+        return out.toByteArray()
+    }
+
+    /** 下载：从电脑拉全量并合并进本机 */
+    suspend fun download(ctx: Context, repo: Repo): Result = withContext(Dispatchers.IO) {
+        try {
+            val b = base(ctx)
+            if (b.isEmpty()) return@withContext Result.Fail("还没填电脑地址")
+            val conn = URL("$b/api/download").openConnection() as HttpURLConnection
+            conn.connectTimeout = 8000; conn.readTimeout = 8000
+            conn.setRequestProperty("X-Token", getToken(ctx))
+            val code = conn.responseCode
+            if (code != 200) { conn.disconnect(); return@withContext Result.Fail("下载失败($code)，检查口令") }
+            val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            conn.disconnect()
+            val obj = JSONObject(text)
+            val dataObj = obj.getJSONObject("data")
+            val map = jsonToMap(dataObj)
+            withContext(Dispatchers.Main) { repo.applySync(map) }
+            Result.Ok("已从电脑同步下来")
+        } catch (e: Exception) {
+            Result.Fail("下载失败：${e.message ?: "未知错误"}")
+        }
+    }
+
+    private fun jsonToMap(o: JSONObject): Map<String, Any> {
+        val m = mutableMapOf<String, Any>()
+        val it = o.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            m[k] = when (val v = o.get(k)) {
+                is JSONObject -> jsonToMap(v)
+                is org.json.JSONArray -> (0 until v.length()).map { i ->
+                    val x = v.get(i)
+                    if (x is JSONObject) jsonToMap(x) else x
+                }
+                JSONObject.NULL -> ""
+                else -> v
+            }
+        }
+        return m
+    }
+}
