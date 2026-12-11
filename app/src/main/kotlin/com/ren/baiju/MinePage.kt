@@ -196,7 +196,7 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
                 .background(T.surface2).padding(horizontal = 12.dp, vertical = 10.dp),
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = Type.bodyS, color = T.ink),
-            decorationBox = { inner -> if (host.isEmpty()) Text("例：172.30.113.177", fontSize = Type.bodyS, color = T.sub.copy(0.5f)); inner() }
+            decorationBox = { inner -> if (host.isEmpty()) Text("例：192.168.1.100", fontSize = Type.bodyS, color = T.sub.copy(0.5f)); inner() }
         )
         Spacer(Modifier.height(6.dp))
         Text("热点 IP 每次会变，先点下面的「自动找电脑」，不用手填", fontSize = Type.tiny, color = T.brandTx)
@@ -244,7 +244,7 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
             Text(status, fontSize = Type.sub, color = T.brandTx, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(8.dp))
-        Text("同一篇两边都改过，按修改时间新的那份为准。口令默认 shiri2026。",
+        Text("同一篇两边都改过，按修改时间新的那份为准。口令自己设，别用默认的。",
             fontSize = Type.tiny, color = T.sub.copy(0.7f), lineHeight = 18.sp)
     }
 }

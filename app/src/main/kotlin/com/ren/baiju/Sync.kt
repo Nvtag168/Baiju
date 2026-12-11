@@ -25,11 +25,12 @@ import kotlinx.coroutines.coroutineScope
  * - 下载：从电脑拉全量数据，按"谁新听谁"合并进本机
  */
 object Sync {
-    const val DEFAULT_TOKEN = "shiri2026"
+    // 上传公开仓库前把口令和内网 IP 换成占位符；你本机的真实值存在手机 SharedPreferences 里，不受影响
+    const val DEFAULT_TOKEN = "CHANGEME_TOKEN"
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE)
 
-    fun getHost(ctx: Context): String = prefs(ctx).getString("host", "172.27.146.44") ?: "172.27.146.44"
+    fun getHost(ctx: Context): String = prefs(ctx).getString("host", "0.0.0.0") ?: "0.0.0.0"
     fun setHost(ctx: Context, host: String) { prefs(ctx).edit().putString("host", host.trim()).apply() }
     fun getToken(ctx: Context): String = prefs(ctx).getString("token", DEFAULT_TOKEN) ?: DEFAULT_TOKEN
     fun setToken(ctx: Context, token: String) { prefs(ctx).edit().putString("token", token.trim()).apply() }
