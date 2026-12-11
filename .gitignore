@@ -25,3 +25,6 @@ Thumbs.db
 release/
 
 # 娉ㄦ剰锛歞ebug.keystore 瑕佷繚鐣欙紙缂栬瘧 debug 鍖呰鐢級锛屼笉蹇界暐
+
+# 备份文件不进版本库
+*.bak

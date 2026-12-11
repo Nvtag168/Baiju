@@ -1,3 +1,3 @@
 -keep class androidx.compose.** { *; }
--keep class com.xiaoman.showcase.** { *; }
+-keep class com.ren.baiju.** { *; }
 -dontwarn kotlinx.coroutines.**
