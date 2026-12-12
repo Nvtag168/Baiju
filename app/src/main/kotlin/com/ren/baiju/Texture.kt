@@ -156,3 +156,87 @@ fun Modifier.paperCard(bg: Color = T.surface): Modifier = this
             Offset(0f, h / 2f), Offset(size.width, h / 2f), strokeWidth = h
         )
     }
+
+/**
+ * 器物材质 · 年谱的砖面
+ *
+ * 砖不是色块。三样东西叠起来才像一块砌在墙上的砖：
+ *   1. 底色 —— 按当月有字天数落到八档之一
+ *   2. 上暗下亮 —— 光从上方来，砖面有一道极淡的起伏（2% 亮、6% 沉）
+ *   3. 磨砂颗粒 —— 复用纸的噪点图，强度比纸重：素砖轻、写过的中、深的更密
+ *
+ * 颗粒是砖和「色卡」唯一的区别，别省。
+ */
+
+/**
+ * 砖的磨砂颗粒。
+ *
+ * 不能用纸那张噪点图：纸的噪点只有暗点，强度低了看不见，一高整块砖就被压暗发灰，
+ * 看着像水泥而不是磨砂。这里一半像素偏暗、一半偏亮，平均明度不动，
+ * 所以强度可以给到满格 —— 颗粒清楚，砖色本身不变。
+ */
+private val BRICK_TILE: android.graphics.Bitmap by lazy {
+    val n = 128
+    val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+    val rnd = java.util.Random(20261212L)
+    for (y in 0 until n) {
+        for (x in 0 until n) {
+            val a = 6 + rnd.nextInt(26)
+            bmp.setPixel(
+                x, y,
+                if (rnd.nextBoolean()) android.graphics.Color.argb(a, 74, 52, 30)
+                else android.graphics.Color.argb(a, 255, 250, 236)
+            )
+        }
+    }
+    bmp
+}
+
+private fun brickGrainPaint(a: Int) = android.graphics.Paint().apply {
+    shader = android.graphics.BitmapShader(
+        BRICK_TILE,
+        android.graphics.Shader.TileMode.REPEAT,
+        android.graphics.Shader.TileMode.REPEAT
+    ).apply {
+        // 128px 的噪点图缩到 51px 再平铺：一块砖上出现 3~4 个循环，
+        // 颗粒比纸细一档，读起来是砂纸面而不是雪花点。
+        setLocalMatrix(android.graphics.Matrix().apply { setScale(.4f, .4f) })
+    }
+    alpha = a
+}
+
+// 噪点本身每像素只有 8~45 的 alpha，叠上 paint 的 alpha 才是最终强度。
+// 现在是暗点亮点各半，明度中性，可以给满：素砖 200、写过 230、深砖 250。
+private val BRICK_GRAIN_LIGHT by lazy { brickGrainPaint(200) }
+private val BRICK_GRAIN_MID by lazy { brickGrainPaint(230) }
+private val BRICK_GRAIN_DEEP by lazy { brickGrainPaint(250) }
+
+fun Modifier.brickFace(face: Color, grain: Float): Modifier = drawBehind {
+    drawRect(face)
+    // 受光起伏只给底部：顶部再补亮层就把砖提成塑料了，砖面该是沉的
+    drawRect(
+        Brush.verticalGradient(
+            0f to Color(0x00000000),
+            .42f to Color(0x00000000),
+            1f to Color(0x082C0E04)
+        )
+    )
+    val p = when {
+        grain >= .44f -> BRICK_GRAIN_DEEP
+        grain >= .34f -> BRICK_GRAIN_MID
+        else -> BRICK_GRAIN_LIGHT
+    }
+    drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, p) }
+    // 砖底压一道内沉（原型 inset 0 -10px 16px），让砖落进墙缝而不是贴上去
+    val deep = 14.dp.toPx()
+    drawRect(
+        Brush.verticalGradient(
+            0f to Color(0x00000000),
+            1f to Color(0x0E2C0E04),
+            startY = size.height - deep,
+            endY = size.height
+        )
+    )
+    // 一层极淡的墨把红砖的塑料感压掉：真砖烧出来是浊的，不会这么干净
+    drawRect(Color(0x0A2C2721))
+}

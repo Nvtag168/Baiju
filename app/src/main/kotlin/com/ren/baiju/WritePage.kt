@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -466,6 +468,8 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
     var oc by remember(dateKey) { mutableStateOf(repo.char(dateKey)) }
     var editing by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
+    var writing by remember { mutableStateOf(false) }
+    var chDraft by remember { mutableStateOf("") }
     val pool = listOf("熬", "雪", "窗", "灯", "风", "雨", "慢", "静", "归")
     val ch = oc?.ch?.takeIf { it.isNotEmpty() } ?: "熬"
     val nowHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -481,20 +485,8 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         Row(verticalAlignment = Alignment.Top) {
             Box {
                 Text(ch, fontSize = 88.sp, fontFamily = T.calli,
-                    style = androidx.compose.ui.text.TextStyle(
-                            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(Color(0xFF8A5A14), Color(0xFFF6D98B), Color(0xFFFFF3C4),
-                                    Color(0xFFD9A441), Color(0xFF7A4E10), Color(0xFFF1CD72))),
-                            shadow = androidx.compose.ui.graphics.Shadow(
-                                Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 2f), 3f)), lineHeight = 86.sp)
-                androidx.compose.foundation.Canvas(Modifier.size(96.dp)) {
-                    val rnd = kotlin.random.Random(ch.hashCode())
-                    repeat(26) {
-                        drawCircle(Color.White.copy(0.9f), radius = rnd.nextFloat() * 2.2f + 0.8f,
-                            center = androidx.compose.ui.geometry.Offset(
-                                rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
-                    }
-                }
+                    color = Color(0xFFF8F2E3), lineHeight = 86.sp,
+                    modifier = Modifier.clickable { chDraft = ""; writing = true })
             }
             Spacer(Modifier.weight(1f))
             SealName("白驹", Modifier.padding(top = 14.dp))
@@ -510,6 +502,8 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
+            InkSmallBtn("自己写") { chDraft = ""; writing = true }
+            Spacer(Modifier.width(8.dp))
             InkSmallBtn("换一个字") {
                 val next = pool.filter { it != ch }.random()
                 repo.saveChar(dateKey, next, oc?.reason.orEmpty())
@@ -523,10 +517,64 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         }
     }
 
+    if (writing) {
+        val fr = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(420)
+            runCatching { fr.requestFocus() }
+        }
+        AlertDialog(
+            onDismissRequest = { writing = false },
+            shape = RoundedCornerShape(T.rCard),
+            containerColor = T.paperA,
+            titleContentColor = T.ink,
+            textContentColor = T.ink,
+            title = { Text("今天写哪个字", fontSize = 15.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.clickable { runCatching { fr.requestFocus() } }) {
+                    BasicTextField(
+                        value = chDraft, onValueChange = { chDraft = it.take(1) },
+                        textStyle = TextStyle(fontSize = 44.sp, fontFamily = T.calli, color = T.ink),
+                        cursorBrush = SolidColor(T.brand),
+                        modifier = Modifier.fillMaxWidth().height(62.dp).focusRequester(fr),
+                        decorationBox = { inner ->
+                            if (chDraft.isEmpty()) {
+                                Text("字", fontSize = 44.sp, fontFamily = T.calli, color = T.sub.copy(0.45f))
+                            }
+                            inner()
+                        }
+                    )
+                    Text("只写一个字", fontSize = 12.sp, color = T.sub)
+                }
+            },
+            confirmButton = {
+                Text(
+                    "定下",
+                    Modifier.clickable {
+                        val v = chDraft.trim().take(1)
+                        if (v.isNotEmpty()) {
+                            repo.saveChar(dateKey, v, oc?.reason.orEmpty())
+                            oc = repo.char(dateKey)
+                        }
+                        writing = false
+                    },
+                    fontSize = 14.sp, color = T.brand, fontWeight = FontWeight.Bold
+                )
+            },
+            dismissButton = {
+                Text("算了", Modifier.clickable { writing = false }, fontSize = 14.sp, color = T.sub)
+            }
+        )
+    }
+
     if (editing) {
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text("给「$ch」写一句理由", fontSize = 15.sp, fontWeight = FontWeight.Bold) },
+            shape = RoundedCornerShape(T.rCard),
+            containerColor = T.paperA,
+            titleContentColor = T.ink,
+            textContentColor = T.ink,
+            title = { Text("给「$ch」写一句理由", fontSize = 15.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold) },
             text = {
                 BasicTextField(
                     value = draft, onValueChange = { draft = it },
