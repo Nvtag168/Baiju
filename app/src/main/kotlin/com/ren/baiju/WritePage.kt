@@ -479,10 +479,23 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         HourRail(nowHour)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Top) {
-            Text(
-                ch, fontSize = 88.sp, fontFamily = T.calli,
-                color = Color(0xFFF8F2E3), lineHeight = 86.sp
-            )
+            Box {
+                Text(ch, fontSize = 88.sp, fontFamily = T.calli,
+                    style = androidx.compose.ui.text.TextStyle(
+                            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(Color(0xFF8A5A14), Color(0xFFF6D98B), Color(0xFFFFF3C4),
+                                    Color(0xFFD9A441), Color(0xFF7A4E10), Color(0xFFF1CD72))),
+                            shadow = androidx.compose.ui.graphics.Shadow(
+                                Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 2f), 3f)), lineHeight = 86.sp)
+                androidx.compose.foundation.Canvas(Modifier.size(96.dp)) {
+                    val rnd = kotlin.random.Random(ch.hashCode())
+                    repeat(26) {
+                        drawCircle(Color.White.copy(0.9f), radius = rnd.nextFloat() * 2.2f + 0.8f,
+                            center = androidx.compose.ui.geometry.Offset(
+                                rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
+                    }
+                }
+            }
             Spacer(Modifier.weight(1f))
             SealName("白驹", Modifier.padding(top = 14.dp))
         }
