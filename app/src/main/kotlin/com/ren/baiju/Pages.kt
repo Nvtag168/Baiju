@@ -180,7 +180,7 @@ fun ReviewPage() {
         FlagsSection(repo, 3)
         Spacer(Modifier.height(22.dp))
 
-        BlockTitle("记忆复现", "同一个地方")
+        BlockTitle("记忆浮现", "同一个地方")
         MemorySection(
             repo = repo,
             refreshKey = version,

@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.7.1.7"
+const val CURRENT_VERSION = "v1.7.1.8"
 
 data class Release(
     val version: String,
@@ -15,6 +15,11 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.7.1.8", "12-12", listOf(
+            "回望页修掉重复标题：只留一个「记忆浮现」，不再和「记忆复现」叠在一起"
+        )
+    ),
     Release(
         "v1.7.1.7", "12-12", listOf(
             "字墙默认只看当月，点右上角 365 按钮展开全年字墙，再点收回"

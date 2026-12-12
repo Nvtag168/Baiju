@@ -279,9 +279,6 @@ fun MemorySection(repo: Repo, refreshKey: Int, onChanged: () -> Unit, onOpenGrou
         if (need.isEmpty()) fireCamera() else permissions.launch(need.toTypedArray())
     }
 
-    Text("记忆浮现", fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-    Spacer(Modifier.height(10.dp))
-
     // 刚拍的那张压在最上面：地点能改、留言能写，写完才算落定
     if (editing != null) {
         var place by remember(editing.id) { mutableStateOf(editing.place) }
