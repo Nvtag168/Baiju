@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -262,8 +263,13 @@ fun YearPage() {
                 val depth = if (isCurrent) 1f else 0.25f + 0.55f * n / maxN
                 Column(
                     Modifier.width(54.dp).height(176.dp)
+                        .shadow(6.dp, RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
                         .clip(RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
-                        .background(T.brand.copy(depth))
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(T.brand.copy(depth).copy(alpha = 1f).let {
+                                androidx.compose.ui.graphics.lerp(it, Color.White, 0.22f) },
+                                T.brand.copy(depth),
+                                androidx.compose.ui.graphics.lerp(T.brand.copy(depth), Color.Black, 0.28f))))
                         .border(if (picked) 2.dp else 1.dp,
                             if (picked) T.ink.copy(0.55f) else T.brand.copy(0.35f),
                             RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
