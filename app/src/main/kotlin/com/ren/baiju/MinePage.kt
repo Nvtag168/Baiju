@@ -1,6 +1,7 @@
 package com.ren.baiju
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -106,24 +107,38 @@ fun MinePage() {
         }
         Spacer(Modifier.height(14.dp))
 
-        // 字墙：一年 365 个点，写过的日子亮红
+        var wallYear by rememberSaveable { mutableStateOf(false) }
+        // 字墙：默认当月，点右上角切全年
         Column(Modifier.fillMaxWidth().paperCard().padding(18.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("字墙", fontSize = 17.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold, color = T.ink)
+                Text(if (wallYear) "全年字墙" else "当月字墙", fontSize = 17.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold, color = T.ink)
                 Spacer(Modifier.weight(1f))
-                Text("$charDays / 365", fontSize = 13.sp, color = T.brand, fontWeight = FontWeight.Bold)
+                Box(Modifier.clip(RoundedCornerShape(999.dp))
+                    .background(if (wallYear) T.brand else T.tint)
+                    .clickable { wallYear = !wallYear }
+                    .padding(horizontal = 12.dp, vertical = 5.dp)) {
+                    Text(if (wallYear) "$charDays / 365" else "365",
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        color = if (wallYear) Color.White else T.brand)
+                }
             }
             Spacer(Modifier.height(14.dp))
             val written = entries.map { it.dateKey }.toSet()
             val yearNow = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                (0 until 19).forEach { r ->
+            val monthNow = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH)
+            val daysInMonth = java.util.Calendar.getInstance()
+                .getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+            val cols = if (wallYear) 20 else 7
+            val total = if (wallYear) 365 else daysInMonth
+            Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                (0 until (total + cols - 1) / cols).forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        (0 until 20).forEach { c ->
-                            val day = r * 20 + c
-                            if (day < 365) {
+                        (0 until cols).forEach { c ->
+                            val day = r * cols + c
+                            if (day < total) {
                                 val cal = java.util.Calendar.getInstance().apply {
-                                    set(yearNow, 0, 1); add(java.util.Calendar.DAY_OF_YEAR, day)
+                                    if (wallYear) { set(yearNow, 0, 1); add(java.util.Calendar.DAY_OF_YEAR, day) }
+                                    else set(yearNow, monthNow, day + 1)
                                 }
                                 val key = "%04d-%02d-%02d".format(
                                     cal.get(java.util.Calendar.YEAR),
