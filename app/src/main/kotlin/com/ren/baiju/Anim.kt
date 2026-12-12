@@ -66,7 +66,7 @@ fun Modifier.stagger(index: Int): Modifier = composed {
         tween(360, easing = FastOutSlowInEasing),
         label = "stagY$index"
     )
-    this.graphicsLayer(alpha = 0.85f + alpha * 0.15f, scaleX = 0.98f + alpha * 0.02f, scaleY = 0.98f + alpha * 0.02f)
+    this.graphicsLayer(scaleX = 0.99f + alpha * 0.01f, scaleY = 0.99f + alpha * 0.01f)
 }
 
 private val DropEasing = CubicBezierEasing(0.22f, 0.9f, 0.28f, 1f)
@@ -78,9 +78,8 @@ fun Modifier.fallingIn(index: Int): Modifier = composed {
         y.animateTo(0f, tween(durationMillis = 340, easing = DropEasing))
     }
     graphicsLayer {
-        scaleX = 1f - y.value * 0.02f
-        scaleY = 1f - y.value * 0.02f
-        alpha = 1f - y.value * 0.15f
+        scaleX = 1f - y.value * 0.01f
+        scaleY = 1f - y.value * 0.01f
     }
 }
 

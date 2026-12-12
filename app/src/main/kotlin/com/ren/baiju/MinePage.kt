@@ -105,20 +105,24 @@ fun MinePage() {
         }
         Spacer(Modifier.height(14.dp))
 
-        // 原型 statgrid：两列总结数字格 ×6
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YearStatMine(Modifier.weight(1f), "$streak 天", "连续书写 · 没断过")
-                YearStatMine(Modifier.weight(1f), "$count 篇", "累计日记")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YearStatMine(Modifier.weight(1f), "$charDays 字", "字墙 · 这一年的一字")
-                YearStatMine(Modifier.weight(1f), "${letters.size} 封",
-                    "时光信件 · ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YearStatMine(Modifier.weight(1f), "${burns.size} 件", "烦恼 · 还在炉里或已留下")
-                YearStatMine(Modifier.weight(1f), "${entries.size} 篇", "记忆盲盒 · 可抽")
+        // 总结账目：一张卡六行，不再六张小卡
+        Column(Modifier.fillMaxWidth().paperCard().padding(horizontal = 18.dp, vertical = 6.dp)) {
+            val rows = listOf(
+                "连续书写" to "$streak 天",
+                "累计日记" to "$count 篇",
+                "这一年的字墙" to "$charDays 字",
+                "时光信件" to "${letters.size} 封 · ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读",
+                "烦恼" to "${burns.size} 件",
+                "记忆盲盒" to "${entries.size} 篇可抽"
+            )
+            rows.forEachIndexed { i, (label, value) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = Type.body, color = T.ink, modifier = Modifier.weight(1f))
+                    Text(value, fontSize = 17.sp, fontFamily = T.serif,
+                        fontWeight = FontWeight.Bold, color = T.ink)
+                }
+                if (i < rows.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
             }
         }
         Spacer(Modifier.height(14.dp))

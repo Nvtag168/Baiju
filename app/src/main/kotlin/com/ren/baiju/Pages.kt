@@ -196,6 +196,7 @@ fun YearPage() {
     val entries = remember { repo.entries(2000) }
     var opened by remember { mutableStateOf<DiaryEntry?>(null) }
     var monthPick by rememberSaveable { mutableStateOf<Int?>(null) }
+    var monthsOpen by rememberSaveable { mutableStateOf(false) }
     if (opened != null) {
         DiaryDetailView(entry = opened!!, repo = repo, onBack = { opened = null })
         return
@@ -245,8 +246,24 @@ fun YearPage() {
         }
         Spacer(Modifier.height(22.dp))
 
-        BlockTitle("十二个月", "点一格看当月")
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        BlockTitle("十二个月", if (monthsOpen) "点一格看当月" else "点开看全年")
+        Column(Modifier.fillMaxWidth().paperCard().animateContentSize(tween(340, easing = CubicBezierEasing(0.22f, 0.9f, 0.28f, 1f))).padding(18.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { monthsOpen = !monthsOpen },
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(monthWord[currentMonth - 1], fontSize = 34.sp, fontFamily = T.serif,
+                    fontWeight = FontWeight.Bold, color = T.brand, lineHeight = 38.sp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("${currentMonth}月 · ${byMonth[currentMonth - 1].size} 篇", fontSize = Type.body,
+                        fontWeight = FontWeight.Bold, color = T.ink)
+                    Spacer(Modifier.height(3.dp))
+                    Text(if (monthsOpen) "收起十二个月" else "展开十二个月", fontSize = Type.tiny, color = T.sub)
+                }
+                Text(if (monthsOpen) "⌃" else "⌄", fontSize = 20.sp, color = T.sub)
+            }
+            if (monthsOpen) {
+            Spacer(Modifier.height(16.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             (0..2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     (1..4).forEach { col ->
@@ -280,6 +297,8 @@ fun YearPage() {
                         }
                     }
                 }
+            }
+            }
             }
         }
         val pickedMonth = monthPick
