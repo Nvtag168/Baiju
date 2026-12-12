@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.7.1.8"
+const val CURRENT_VERSION = "v1.7.2.0"
 
 data class Release(
     val version: String,
@@ -15,6 +15,12 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.7.2.0", "12-12", listOf(
+            "年谱换成砖墙：十二个月是墙上十二块砖，写得越多砖色越深，点一块翻面看当月",
+            "进场十二块同时翻，砖越深翻得越慢；当前月那块没封口，会极慢地呼吸"
+        )
+    ),
     Release(
         "v1.7.1.8", "12-12", listOf(
             "回望页修掉重复标题：只留一个「记忆浮现」，不再和「记忆复现」叠在一起"
