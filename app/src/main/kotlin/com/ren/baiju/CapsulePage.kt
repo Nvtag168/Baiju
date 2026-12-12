@@ -40,31 +40,9 @@ import java.util.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** 时间囊：一屏铺满（时光信件 + 焚化炉 + 打脸日历），全部真数据 */
-@Composable
-fun TimeCapsulePage() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val repo = remember { Store.get(ctx) }
-    val now = System.currentTimeMillis()
-
-    DiaryScreen {
-        Row(Modifier.fallingIn(0).fillMaxWidth().padding(bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
-            Text("时间囊", fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-            Spacer(Modifier.weight(1f))
-        }
-
-        LettersSection(repo, now, 1)
-        Spacer(Modifier.height(24.dp))
-        BurnSection(repo, now, 2)
-        Spacer(Modifier.height(24.dp))
-        FlagsSection(repo, 3)
-        Spacer(Modifier.height(40.dp))
-    }
-}
-
-private fun fmtDay(ms: Long): String = SimpleDateFormat("yyyy.MM.dd", Locale.US).format(Date(ms))
-private fun daysLeft(ms: Long, now: Long): Long = Math.max(0, (ms - now) / 86400000L)
-private fun daysSpan(from: Long, to: Long): Long = Math.max(0, (to - from) / 86400000L)
+fun fmtDay(ms: Long): String = SimpleDateFormat("yyyy.MM.dd", Locale.US).format(Date(ms))
+fun daysLeft(ms: Long, now: Long): Long = Math.max(0, (ms - now) / 86400000L)
+fun daysSpan(from: Long, to: Long): Long = Math.max(0, (to - from) / 86400000L)
 
 /**
  * 封条：一条压在深卡上的斜纹纸带，中间一句「封 · N 天后开」。
@@ -99,13 +77,12 @@ private fun SealBand(days: Long) {
 }
 
 @Composable
-private fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
+fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
     var version by remember { mutableIntStateOf(0) }
     val letters = remember(version) { repo.letters() }
     var composing by remember { mutableStateOf(false) }
 
-    Text("时光信件", fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-    Spacer(Modifier.height(10.dp))
+    BlockTitle("时光信件", "${letters.size} 封")
 
     if (composing) {
         var title by remember { mutableStateOf("") }
@@ -129,84 +106,87 @@ private fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
         return
     }
 
-    // 最新一封：深色大卡
-    val latest = letters.maxByOrNull { it.unlockAt }
-    if (latest == null) {
-        // 空态：深色引导卡，保持视觉分量
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.rCard)).background(T.deep).padding(20.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.clip(RoundedCornerShape(T.rChip)).background(Color.White.copy(0.12f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Text("还没有信", fontSize = Type.tiny, color = T.onDeep.copy(0.85f))
-                }
-                Text("写给未来", fontSize = Type.tiny, color = T.onDeep.copy(0.5f))
-            }
-            Spacer(Modifier.height(14.dp))
-            Text("给未来的自己写句话，\n定个日子再打开。", fontSize = 17.sp, color = T.onDeep, lineHeight = 28.sp)
-            Spacer(Modifier.height(10.dp))
-            Text("到期之前，它一直封着。", fontSize = Type.tiny, color = T.onDeep.copy(0.45f))
+    // 原型 02 hero 墨卡：未拆封数 + 共几封/可读/最近到期 + 最近一封
+    val lockedLetters = letters.filter { it.unlockAt > now }
+    val readable = letters.filter { it.unlockAt <= now }
+    val nearest = lockedLetters.minByOrNull { it.unlockAt }
+    Column(
+        Modifier.fallingIn(index).fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp)).background(T.deep)
+            .border(1.dp, Color(0x12FFFFFF), RoundedCornerShape(20.dp))
+            .padding(20.dp)
+    ) {
+        Text("时光信件", fontSize = 12.sp, color = Color(0xFFB7AC9B), letterSpacing = 0.3.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${lockedLetters.size}", fontSize = 52.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                color = T.onDeep, lineHeight = 54.sp)
+            Spacer(Modifier.width(6.dp))
+            Text("封未拆", fontSize = 14.sp, color = Color(0xFFC4B7A2), modifier = Modifier.padding(bottom = 8.dp))
         }
-        Spacer(Modifier.height(12.dp))
-    }
-    if (latest != null) {
-        val locked = latest.unlockAt > now
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.rCard)).background(T.deep).padding(18.dp)) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            when {
+                letters.isEmpty() -> "还没有信。给未来的自己写句话，定个日子再打开。"
+                nearest != null -> "共 ${letters.size} 封 · ${readable.size} 封已解锁可读 · 最近一封还有 ${daysLeft(nearest.unlockAt, now)} 天到期"
+                else -> "共 ${letters.size} 封 · 都已解锁可读"
+            },
+            fontSize = 12.5.sp, color = Color(0xFFC4B7A2), lineHeight = 19.sp
+        )
+        if (nearest != null) {
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(0.12f)))
+            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.clip(RoundedCornerShape(T.rChip)).background(Color.White.copy(0.12f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Text(if (locked) "未解锁" else "可打开", fontSize = Type.tiny, color = T.onDeep.copy(0.85f))
-                }
-                if (locked) {
-                    // 对齐 HTML：倒计时就在深卡右上角，数字用宋体 19sp 加重，不再单开一张白卡
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("还有 ", fontSize = 13.sp, color = T.onDeep.copy(0.8f))
-                        Text("${daysLeft(latest.unlockAt, now)}", fontSize = 19.sp, fontWeight = FontWeight.Bold,
-                            fontFamily = T.serif, color = T.onDeep, lineHeight = 19.sp)
-                        Text(" 天", fontSize = 13.sp, color = T.onDeep.copy(0.8f))
-                    }
-                } else {
-                    Text("已到期", fontSize = Type.tiny, color = T.onDeep.copy(0.55f))
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(latest.title.ifEmpty { "一封信用" }, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = T.onDeep)
-            Spacer(Modifier.height(5.dp))
-            Text("${fmtDay(latest.unlockAt)} 解锁 · 写于 ${fmtDay(latest.createdAt)}", fontSize = Type.tiny, color = T.onDeep.copy(0.5f))
-            if (!locked) {
-                Spacer(Modifier.height(10.dp))
-                Text(latest.body, fontSize = Type.bodyS, color = T.onDeep.copy(0.85f), lineHeight = 22.sp, maxLines = 6)
+                Text(nearest.title.ifEmpty { "一封信" }, fontSize = 14.sp, fontFamily = T.serif,
+                    fontWeight = FontWeight.Bold, color = T.onDeep, maxLines = 1)
+                Text("还有 ${daysLeft(nearest.unlockAt, now)} 天", fontSize = 12.sp, color = Color(0xFFC8794F))
             }
         }
-        Spacer(Modifier.height(9.dp))
     }
+    Spacer(Modifier.height(14.dp))
 
-    // 信件列表
-    letters.sortedBy { it.unlockAt }.forEach { l ->
-        val locked = l.unlockAt > now
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(CircleShape).background(if (locked) T.track else T.soft), contentAlignment = Alignment.Center) {
-                Text(if (locked) "封" else "启", fontSize = 12.sp, color = if (locked) T.sub else T.brand)
+    // 信封列表（原型：同纸卡内逐行，下划线分隔）
+    if (letters.isNotEmpty()) {
+        BlockTitle("信封列表", "按解锁日排")
+        Column(Modifier.fillMaxWidth().paperCard().padding(horizontal = 18.dp, vertical = 6.dp)) {
+            letters.sortedBy { it.unlockAt }.forEachIndexed { i, l ->
+                val locked = l.unlockAt > now
+                Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(if (locked) T.track else T.soft), contentAlignment = Alignment.Center) {
+                        Text(if (locked) "封" else "启", fontSize = 12.sp, color = if (locked) T.sub else T.brand)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(l.title.ifEmpty { "一封信" }, fontSize = Type.body, color = T.ink,
+                            fontWeight = if (locked) FontWeight.Normal else FontWeight.Medium, maxLines = 1)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (locked) "${fmtDay(l.unlockAt)} 解锁 · 写于 ${fmtDay(l.createdAt)} · 还有 ${daysLeft(l.unlockAt, now)} 天"
+                            else "${fmtDay(l.createdAt)} · 已解锁 · 可重读",
+                            fontSize = Type.tiny, color = T.sub
+                        )
+                        if (!locked && l.body.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(l.body, fontSize = Type.bodyS, color = T.ink2, lineHeight = 21.sp, maxLines = 4)
+                        }
+                    }
+                }
+                if (i < letters.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(l.title.ifEmpty { "一封信用" }, fontSize = Type.body, color = T.ink, fontWeight = if (locked) FontWeight.Normal else FontWeight.Medium)
-                Spacer(Modifier.height(3.dp))
-                Text(if (locked) "还有 ${daysLeft(l.unlockAt, now)} 天" else "已解锁 · 可重读", fontSize = Type.tiny, color = T.sub)
-            }
-            Text("›", fontSize = 18.sp, color = T.sub.copy(0.5f))
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+        Spacer(Modifier.height(14.dp))
     }
-    Spacer(Modifier.height(12.dp))
-    SolidBtn("写一封给未来") { composing = true }
+    PrimaryBtn("写一封给未来") { composing = true }
 }
 
 @Composable
-private fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
+fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
     var version by remember { mutableIntStateOf(0) }
     val burns = remember(version) { repo.burns() }
     var composing by remember { mutableStateOf(false) }
 
-    Text("烦恼焚化炉", fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-    Spacer(Modifier.height(10.dp))
+    BlockTitle("烦恼焚化炉", "写下来 · 锁一周")
 
     if (composing) {
         var body by remember { mutableStateOf("") }
@@ -458,14 +438,13 @@ private fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
 }
 
 @Composable
-private fun FlagsSection(repo: Repo, index: Int = 0) {
+fun FlagsSection(repo: Repo, index: Int = 0) {
     var version by remember { mutableIntStateOf(0) }
     val flags = remember(version) { repo.flags() }
     var composing by remember { mutableStateOf(false) }
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-    Text("打脸日历", fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-    Spacer(Modifier.height(10.dp))
+    BlockTitle("打脸日历", "${flags.size} 个 flag")
 
     if (composing) {
         var title by remember { mutableStateOf("") }
@@ -486,18 +465,18 @@ private fun FlagsSection(repo: Repo, index: Int = 0) {
 
     val due = flags.filter { it.dueDate <= today }
     due.forEach { f ->
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.rCard)).background(T.deep).padding(18.dp)) {
+        Column(Modifier.fillMaxWidth().paperCard().padding(18.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${f.dueDate} 立", fontSize = Type.tiny, color = T.onDeep.copy(0.6f))
+                Text("${f.dueDate} 立", fontSize = Type.tiny, color = T.sub)
                 Text("到期", fontSize = Type.tiny, color = T.brand)
             }
             Spacer(Modifier.height(10.dp))
-            Text(f.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = T.onDeep)
+            Text(f.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
             Spacer(Modifier.height(6.dp))
-            Text("只问一句：做到了没？不罚。", fontSize = Type.tiny, color = T.onDeep.copy(0.5f))
+            Text("只问一句：做到了没？不罚。", fontSize = Type.tiny, color = T.sub)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Box(Modifier.clip(RoundedCornerShape(T.rChip)).background(if (f.done == 1) T.brand else Color.White)
+                Box(Modifier.clip(RoundedCornerShape(T.rChip)).background(if (f.done == 1) T.brand else T.surface2)
                     .clickable { repo.toggleFlag(f.id, if (f.done == 1) 0 else 1); version++ }
                     .padding(horizontal = 14.dp, vertical = 8.dp)) {
                     Text(if (f.done == 1) "✓ 做到了" else "做到了", fontSize = Type.tiny, color = if (f.done == 1) Color.White else T.ink)

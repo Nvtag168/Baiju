@@ -39,12 +39,30 @@ fun MinePage() {
     val shownCount = countUpNumber(count, start = true)
     var showSettings by remember { mutableStateOf(false) }
 
+    val letters = remember(version) { repo.letters() }
+    val burns = remember(version) { repo.burns() }
+    val entries = remember(version) { repo.entries(2000) }
+    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val charDays = remember(version) {
+        entries.map { it.dateKey }.distinct().count { repo.char(it) != null }
+    }
+    val streak = remember(version) {
+        val days = entries.map { it.dateKey }.distinct().sorted()
+        var cur = 0
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        var expect = fmt.format(java.util.Date())
+        val daySet = days.toSet()
+        while (expect in daySet) {
+            cur++
+            val d = fmt.parse(expect)!!.time - 86400000L
+            expect = fmt.format(java.util.Date(d))
+        }
+        cur
+    }
+
     Box(Modifier.fillMaxSize()) {
     DiaryScreen {
-        // 标题行 + 设置齿轮
-        Row(Modifier.fallingIn(0).fillMaxWidth().padding(bottom = 22.dp), verticalAlignment = Alignment.Bottom) {
-            Text("我的", fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-            Spacer(Modifier.weight(1f))
+        PageHead("白驹 · 我的", "写下来的，都还算数。", index = 0) {
             Box(
                 Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(T.surface)
                     .border(1.dp, T.hair, RoundedCornerShape(12.dp))
@@ -55,29 +73,62 @@ fun MinePage() {
             }
         }
 
-        // 大数字概览：这一年的分量
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigStat(Modifier.fallingIn(1).weight(1f), "写了", "$shownCount", "篇日记")
-            BigStat(Modifier.fallingIn(2).weight(1f), "今日", charCount ?: "—", "这个字")
+        // 原型 05 hero 墨卡
+        Column(
+            Modifier.fallingIn(1).fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp)).background(T.deep)
+                .border(1.dp, Color(0x12FFFFFF), RoundedCornerShape(20.dp))
+                .padding(20.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$shownCount", fontSize = 52.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.onDeep, lineHeight = 54.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("篇", fontSize = 14.sp, color = Color(0xFFC4B7A2), modifier = Modifier.padding(bottom = 8.dp))
+                Spacer(Modifier.weight(1f))
+                Text("白 驹", fontSize = 15.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.onDeep.copy(0.85f), letterSpacing = 4.sp,
+                    modifier = Modifier.padding(bottom = 8.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (streak > 0) "写到今天 · 连续 $streak 天没断过" else "写到今天 · 今天还没写",
+                fontSize = 12.5.sp, color = Color(0xFFC4B7A2)
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(0.12f)))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("这一年的字墙", fontSize = 12.sp, color = Color(0xFFC4B7A2))
+                Text("$charDays / 365", fontSize = 12.sp, color = T.onDeep)
+            }
         }
         Spacer(Modifier.height(14.dp))
 
-        // 字墙
-        WordWall(repo = repo, version = version, index = 3)
+        // 原型 statgrid：两列总结数字格 ×6
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YearStatMine(Modifier.weight(1f), "$streak 天", "连续书写 · 没断过")
+                YearStatMine(Modifier.weight(1f), "$count 篇", "累计日记")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YearStatMine(Modifier.weight(1f), "$charDays 字", "字墙 · 这一年的一字")
+                YearStatMine(Modifier.weight(1f), "${letters.size} 封",
+                    "时光信件 · ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YearStatMine(Modifier.weight(1f), "${burns.size} 件", "烦恼 · 还在炉里或已留下")
+                YearStatMine(Modifier.weight(1f), "${entries.size} 篇", "记忆盲盒 · 可抽")
+            }
+        }
         Spacer(Modifier.height(14.dp))
 
-        // 问候小卡：温暖的一句话
-        QuoteCard(count, 4)
-        Spacer(Modifier.height(14.dp))
-
-        // 一句提示：设置齿轮在哪
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("想调设置、看同步和关于，点右上角的齿轮", fontSize = Type.tiny, color = T.sub)
+            Text("想调设置、看更新日志，点右上角的齿轮", fontSize = Type.tiny, color = T.sub)
         }
         Spacer(Modifier.height(40.dp))
-    } // DiaryScreen 结束
+    }
 
-    // 设置：全屏覆盖页（豆包式），带标题栏和 × 关闭，内容逐行浮起
     if (showSettings) {
         SettingsOverlay(
             repo = repo,
@@ -86,19 +137,36 @@ fun MinePage() {
             onClose = { showSettings = false }
         )
     }
-    } // 外层 Box 结束
+    }
+}
+
+@Composable
+private fun YearStatMine(modifier: Modifier, value: String, label: String) {
+    Column(modifier.height(98.dp).paperCard().padding(16.dp)) {
+        Text(value, fontSize = 24.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+            color = T.ink, lineHeight = 28.sp, maxLines = 1)
+        Spacer(Modifier.height(5.dp))
+        Text(label, fontSize = 11.5.sp, color = T.sub, lineHeight = 16.sp)
+    }
 }
 
 @Composable
 private fun SettingsOverlay(repo: Repo, version: Int, onVersion: () -> Unit, onClose: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(
+        interactionSource = null, indication = null) { onClose() })
     Column(
-        Modifier.fillMaxSize().background(T.bg).paperTexture()
-            .padding(horizontal = 18.dp)
-            .padding(top = 48.dp)
+        Modifier.fillMaxWidth().fillMaxHeight(0.88f)
+            .align(Alignment.BottomCenter)
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .background(T.bg).paperTexture()
+            .clickable(interactionSource = null, indication = null) {}
+            .padding(horizontal = 22.dp)
+            .padding(top = 18.dp)
             .verticalScroll(rememberScrollState())
     ) {
         Row(Modifier.fallingIn(0).fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("设置", fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
+            Text("设置与日志", fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(T.surface)
                 .border(1.dp, T.hair, RoundedCornerShape(10.dp))
@@ -167,6 +235,7 @@ private fun SettingsOverlay(repo: Repo, version: Int, onVersion: () -> Unit, onC
         }
         Spacer(Modifier.height(40.dp))
     }
+    }
 }
 
 @Composable
@@ -174,6 +243,7 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(Sync.getHost(ctx)) }
+    var token by remember { mutableStateOf(Sync.getToken(ctx)) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -201,6 +271,18 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text("热点 IP 每次会变，先点下面的「自动找电脑」，不用手填", fontSize = Type.tiny, color = T.brandTx)
         Spacer(Modifier.height(12.dp))
+        Text("同步口令（和电脑端设的一致）", fontSize = Type.tiny, color = T.sub)
+        Spacer(Modifier.height(4.dp))
+        BasicTextField(
+            value = token,
+            onValueChange = { token = it; Sync.setToken(ctx, it) },
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(T.surface2).padding(horizontal = 12.dp, vertical = 10.dp),
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = Type.bodyS, color = T.ink),
+            decorationBox = { inner -> if (token.isEmpty()) Text("填电脑端设的口令", fontSize = Type.bodyS, color = T.sub.copy(0.5f)); inner() }
+        )
+        Spacer(Modifier.height(12.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,7 +299,7 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
                     }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { Text("自动找电脑", fontSize = Type.sub, color = Color.White) }
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(T.rChip)).background(T.surface2)
                     .clickable(interactionSource = null, indication = null) {
-                        Sync.setHost(ctx, host)
+                        Sync.setHost(ctx, host); Sync.setToken(ctx, token)
                         busy = true; status = "测试中…"
                         scope.launch { val r = Sync.ping(ctx); status = when (r) { is Sync.Result.Ok -> r.msg; is Sync.Result.Fail -> r.msg }; busy = false }
                     }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { Text("测试连接", fontSize = Type.sub, color = T.ink2) }
@@ -226,14 +308,14 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(T.rChip)).background(T.brand)
                     .clickable(interactionSource = null, indication = null) {
                         if (busy) return@clickable
-                        Sync.setHost(ctx, host)
+                        Sync.setHost(ctx, host); Sync.setToken(ctx, token)
                         busy = true; status = "上传中…"
                         scope.launch { val r = Sync.upload(ctx, repo); status = when (r) { is Sync.Result.Ok -> r.msg; is Sync.Result.Fail -> r.msg }; busy = false }
                     }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { Text("上传到电脑", fontSize = Type.sub, color = Color.White) }
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(T.rChip)).background(T.brandTx)
                     .clickable(interactionSource = null, indication = null) {
                         if (busy) return@clickable
-                        Sync.setHost(ctx, host)
+                        Sync.setHost(ctx, host); Sync.setToken(ctx, token)
                         busy = true; status = "下载中…"
                         scope.launch { val r = Sync.download(ctx, repo); status = when (r) { is Sync.Result.Ok -> r.msg; is Sync.Result.Fail -> r.msg }; busy = false; onVersion() }
                     }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { Text("从电脑拉取", fontSize = Type.sub, color = Color.White) }

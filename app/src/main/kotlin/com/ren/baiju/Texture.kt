@@ -31,7 +31,7 @@ private val GRAIN_TILE: android.graphics.Bitmap by lazy {
     val rnd = java.util.Random(20261211L)
     for (y in 0 until n) {
         for (x in 0 until n) {
-            bmp.setPixel(x, y, android.graphics.Color.argb(rnd.nextInt(34), 92, 70, 44))
+            bmp.setPixel(x, y, android.graphics.Color.argb(rnd.nextInt(46), 92, 70, 44))
         }
     }
     bmp
@@ -44,7 +44,7 @@ private val GRAIN_PAINT: android.graphics.Paint by lazy {
             android.graphics.Shader.TileMode.REPEAT,
             android.graphics.Shader.TileMode.REPEAT
         )
-        alpha = 105
+        alpha = 140
     }
 }
 
@@ -88,11 +88,11 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
 
     // ① 横向行线：1dp / 5dp，rgba(146,116,72,.03)
     // 屏上只有 1 个物理像素宽，.03 会被抗锯齿吃掉一半，这里提到 .047（0x0C）才和原型一个分量
-    val rowGap = 5.dp.toPx()
+    val rowGap = 6.dp.toPx()
     val lw = 1.dp.toPx()
     var y = rowGap
     while (y < h) {
-        drawLine(Color(0x07927448), Offset(0f, y), Offset(w, y), lw)
+        drawLine(Color(0x14927448), Offset(0f, y), Offset(w, y), lw)
         y += rowGap
     }
 
@@ -100,7 +100,7 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
     val colGap = 30.dp.toPx()
     var x = colGap
     while (x < w) {
-        drawLine(Color(0x06927448), Offset(x, 0f), Offset(x, h), lw)
+        drawLine(Color(0x10927448), Offset(x, 0f), Offset(x, h), lw)
         x += colGap
     }
 

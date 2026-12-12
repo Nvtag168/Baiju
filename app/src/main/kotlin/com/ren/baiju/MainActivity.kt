@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val TAB_LABELS = listOf("写", "回看", "时间囊", "我的")
+private val TAB_LABELS = listOf("日记", "信件", "回望", "年谱", "我的")
 
 @Composable
 fun DiaryApp() {
@@ -66,9 +66,10 @@ fun DiaryApp() {
             // 「时间囊」，新页会继承旧页的滚动偏移再被内容高度 clamp 回去，看着就是标题被弹了一下；
             // 同时上页已经播完的落下动画也被继承下来，新页有些块干脆不落。
             when (tab) {
-                0 -> key("write") { WritePage() }
-                1 -> key("review") { ReviewPage() }
-                2 -> key("capsule") { TimeCapsulePage() }
+                0 -> key("diary") { WritePage() }
+                1 -> key("letters") { LettersPage() }
+                2 -> key("review") { ReviewPage() }
+                3 -> key("year") { YearPage() }
                 else -> key("mine") { MinePage() }
             }
         }
@@ -79,54 +80,46 @@ fun DiaryApp() {
 
 @Composable
 private fun FloatingCapsuleBar(current: Int, barModifier: Modifier, onPick: (Int) -> Unit) {
-    // 胶囊平滑滑动
-    val offset by animateDpAsState(
-        targetValue = (current * 74).dp,
-        animationSpec = spring(stiffness = 300f, dampingRatio = 0.8f),
-        label = "capsuleSlide"
-    )
-    Box(
+    // 原型图标胶囊导航：左右留 18、底留 16、高 60、全圆角，同纸提亮实色底；
+    // 每页 22dp 线图标 + 11.5sp 页名，当前页主色实心胶囊白字、宽一档（flex 1.45）
+    Row(
         barModifier
-            .padding(bottom = 22.dp)
-            .shadow(10.dp, RoundedCornerShape(28.dp), ambientColor = T.deep.copy(0.25f))
-            .clip(RoundedCornerShape(28.dp))
-            .background(T.surface.copy(0.97f))
-            .height(62.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 18.dp)
+            .padding(bottom = 16.dp)
+            .navigationBarsPadding()
+            .fillMaxWidth()
+            .shadow(12.dp, RoundedCornerShape(999.dp), ambientColor = T.deep.copy(0.22f))
+            .clip(RoundedCornerShape(999.dp))
+            .background(T.navBg)
+            .height(60.dp)
+            .padding(5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.offset(x = offset)
-                .width(74.dp).height(46.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(T.brand)
-                .zIndex(0f)
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.zIndex(1f)) {
-            TAB_LABELS.forEachIndexed { i, label ->
-                val on = i == current
-                // 选中时弹一下：spring 轻微过冲再回落
-                val iconScale by animateFloatAsState(
-                    targetValue = if (on) 1f else 0.86f,
-                    animationSpec = spring(stiffness = 420f, dampingRatio = 0.45f),
-                    label = "capScale$i"
+        TAB_LABELS.forEachIndexed { i, label ->
+            val on = i == current
+            val weight by animateFloatAsState(
+                targetValue = if (on) 1.45f else 1f,
+                animationSpec = spring(stiffness = 320f, dampingRatio = 0.85f),
+                label = "tabWeight$i"
+            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(weight)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (on) T.brand else Color.Transparent)
+                    .clickable(interactionSource = null, indication = null) { onPick(i) }
+            ) {
+                DiaryIcon(i, if (on) Color.White else T.sub, Modifier.size(22.dp))
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    label, fontSize = 11.5.sp,
+                    color = if (on) Color.White else T.sub,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1
                 )
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .width(74.dp).height(46.dp)
-                        .clickable(interactionSource = null, indication = null) { onPick(i) },
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(Modifier.graphicsLayer(scaleX = iconScale, scaleY = iconScale)) {
-                        DiaryIcon(i, if (on) Color.White else T.sub, Modifier.size(21.dp))
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        label, fontSize = 10.sp,
-                        color = if (on) Color.White else T.sub,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
             }
         }
     }
