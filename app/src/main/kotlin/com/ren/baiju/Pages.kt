@@ -262,7 +262,7 @@ fun YearPage() {
                 Column(
                     Modifier.width(52.dp).height(168.dp)
                         .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                        .background(when { isCurrent -> T.brand; picked -> T.brand.copy(0.16f); else -> T.card })
+                        .background(when { isCurrent -> T.brand; picked -> T.brand.copy(0.16f); else -> T.surface })
                         .border(1.dp, if (picked && !isCurrent) T.brand else T.hair,
                             RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                         .clickable { monthPick = if (picked) null else m }
