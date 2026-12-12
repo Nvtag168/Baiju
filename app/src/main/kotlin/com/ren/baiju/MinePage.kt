@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
@@ -105,25 +106,51 @@ fun MinePage() {
         }
         Spacer(Modifier.height(14.dp))
 
-        // 总结账目：一张卡六行，不再六张小卡
-        Column(Modifier.fillMaxWidth().paperCard().padding(horizontal = 18.dp, vertical = 6.dp)) {
-            val rows = listOf(
-                "连续书写" to "$streak 天",
-                "累计日记" to "$count 篇",
-                "这一年的字墙" to "$charDays 字",
-                "时光信件" to "${letters.size} 封 · ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读",
-                "烦恼" to "${burns.size} 件",
-                "记忆盲盒" to "${entries.size} 篇可抽"
-            )
-            rows.forEachIndexed { i, (label, value) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, fontSize = Type.body, color = T.ink, modifier = Modifier.weight(1f))
-                    Text(value, fontSize = 17.sp, fontFamily = T.serif,
-                        fontWeight = FontWeight.Bold, color = T.ink)
-                }
-                if (i < rows.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+        // 字墙：一年 365 个点，写过的日子亮红
+        Column(Modifier.fillMaxWidth().paperCard().padding(18.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("字墙", fontSize = 17.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold, color = T.ink)
+                Spacer(Modifier.weight(1f))
+                Text("$charDays / 365", fontSize = 13.sp, color = T.brand, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.height(14.dp))
+            val written = entries.map { it.dateKey }.toSet()
+            val yearNow = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                (0 until 13).forEach { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        (0 until 28).forEach { c ->
+                            val day = r * 28 + c
+                            if (day < 365) {
+                                val cal = java.util.Calendar.getInstance().apply {
+                                    set(yearNow, 0, 1); add(java.util.Calendar.DAY_OF_YEAR, day)
+                                }
+                                val key = "%04d-%02d-%02d".format(
+                                    cal.get(java.util.Calendar.YEAR),
+                                    cal.get(java.util.Calendar.MONTH) + 1,
+                                    cal.get(java.util.Calendar.DAY_OF_MONTH))
+                                Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
+                                    .background(if (key in written) T.brand else T.hair.copy(0.55f)))
+                            } else Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                listOf("$streak" to "连续天数", "$count" to "累计日记", "${letters.size}" to "时光信件").forEach { (v, l) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(v, fontSize = 30.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                            color = T.ink, lineHeight = 34.sp)
+                        Text(l, fontSize = 11.sp, color = T.sub)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("烦恼 ${burns.size} 件 · 记忆盲盒 ${entries.size} 篇可抽 · 信件 ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读",
+                fontSize = Type.tiny, color = T.sub)
         }
         Spacer(Modifier.height(14.dp))
 
