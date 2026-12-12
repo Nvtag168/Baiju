@@ -198,7 +198,7 @@ fun YearPage() {
     val repo = remember { Store.get(ctx) }
     val entries = remember { repo.entries(2000) }
     var opened by remember { mutableStateOf<DiaryEntry?>(null) }
-    var monthPick by rememberSaveable { mutableStateOf<Int?>(null) }
+    var monthPick by rememberSaveable { mutableStateOf<Int?>(java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1) }
     var monthsOpen by rememberSaveable { mutableStateOf(false) }
     if (opened != null) {
         DiaryDetailView(entry = opened!!, repo = repo, onBack = { opened = null })
@@ -221,7 +221,7 @@ fun YearPage() {
     val currentMonth = cal.get(java.util.Calendar.MONTH) + 1
 
     DiaryScreen {
-        PageHead("年谱", "一年摊开看，是一张纸上的十二个格子。", index = 0)
+        PageHead("年谱", "一年摊开看，是一面墙上的十二块砖。深浅只看当月写了多少天。", index = 0)
 
         // 墨 hero
         Column(
@@ -249,71 +249,31 @@ fun YearPage() {
         }
         Spacer(Modifier.height(22.dp))
 
-        BlockTitle("十二个月", "横着滑 · 点一签看当月")
-        // 签筒：十二支红签，写得越多红得越深，当月最红
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        BlockTitle("十二个月", "点一块 · 翻面看当月")
+        // 砖墙（豆包设计 v4）：十二块砖 3×4，深浅按当月有字的天数分八档，点砖翻面
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFFB9A585)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            (1..12).forEach { m ->
-                val isCurrent = m == currentMonth
-                val picked = monthPick == m
-                val n = byMonth[m - 1].size
-                val maxN = maxOf(1, byMonth.maxOf { it.size })
-                val depth = if (isCurrent) 1f else 0.35f + 0.5f * n / maxN
-                val woodTop = androidx.compose.ui.graphics.lerp(Color(0xFFE8D3AC), Color(0xFF9A6B3F), depth)
-                val woodMid = androidx.compose.ui.graphics.lerp(Color(0xFFDDBE8E), Color(0xFF7C5228), depth)
-                val woodBot = androidx.compose.ui.graphics.lerp(Color(0xFFC9A66B), Color(0xFF5E3D1C), depth)
-                Column(
-                    Modifier.width(54.dp).height(176.dp)
-                        .shadow(8.dp, RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
-                        .clip(RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(woodTop, woodMid, woodBot)))
-                        .border(if (picked) 2.dp else 1.dp,
-                            if (picked) T.brand else Color(0xFF4A3018).copy(0.55f),
-                            RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
-                        .clickable { monthPick = if (picked) null else m }
-                        .padding(top = 10.dp, bottom = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(Modifier.size(9.dp).clip(CircleShape)
-                        .background(T.bg).border(1.5.dp, Color.White.copy(0.7f), CircleShape))
-                    Spacer(Modifier.height(10.dp))
-                    Text("%02d".format(m), fontSize = 10.sp, color = Color.White.copy(0.8f))
-                    Spacer(Modifier.height(6.dp))
-                    if (monthWord[m - 1] != "·") Box(contentAlignment = Alignment.Center) {
-                        Text(monthWord[m - 1], fontSize = 30.sp, fontFamily = T.calli,
-                            style = androidx.compose.ui.text.TextStyle(
-                                brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                    listOf(Color(0xFF8A5A14), Color(0xFFF6D98B), Color(0xFFFFF3C4),
-                                        Color(0xFFD9A441), Color(0xFF7A4E10), Color(0xFFF1CD72))),
-                                shadow = androidx.compose.ui.graphics.Shadow(
-                                    Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 2f), 3f)),
-                            lineHeight = 34.sp)
-                        // 烫钻闪点
-                        androidx.compose.foundation.Canvas(Modifier.size(34.dp)) {
-                            val rnd = kotlin.random.Random(m * 31)
-                            repeat(14) {
-                                drawCircle(Color.White.copy(0.85f), radius = rnd.nextFloat() * 1.6f + 0.6f,
-                                    center = androidx.compose.ui.geometry.Offset(
-                                        rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
-                            }
-                        }
+            (0 until 4).forEach { r ->
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    (1..3).forEach { c ->
+                        val m = r * 3 + c
+                        val days = byMonth[m - 1].map { it.dateKey }.distinct().size
+                        Brick(
+                            modifier = Modifier.weight(1f),
+                            month = m,
+                            days = days,
+                            word = monthWord[m - 1],
+                            picked = monthPick == m,
+                            isCurrent = m == currentMonth
+                        ) { monthPick = if (monthPick == m) null else m }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(listOf("正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","冬月","腊月")[m - 1],
-                        fontSize = 11.sp, fontFamily = T.calli, color = Color(0xFFFFF3DC).copy(0.92f),
-                        letterSpacing = 2.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text("〜〜", fontSize = 9.sp, color = Color(0xFFFFF3DC).copy(0.6f))
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.width(20.dp).height(1.dp).background(Color.White.copy(0.55f)))
-                    Spacer(Modifier.height(7.dp))
-                    Text("$n 篇", fontSize = 10.5.sp, color = Color.White.copy(0.92f))
                 }
             }
         }
+        Spacer(Modifier.height(6.dp))
         Spacer(Modifier.height(6.dp))
         val pickedMonth = monthPick
         if (pickedMonth != null) {
@@ -457,5 +417,80 @@ fun DiaryDetailView(entry: DiaryEntry, repo: Repo, onBack: () -> Unit) {
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = Type.body, color = T.ink2, lineHeight = 26.sp),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(T.brand)
         )
+    }
+}
+
+/** 砖墙一块砖：正面月份字，背面代表字；进场翻 180°，越深越慢；当前月未选中时极慢呼吸 */
+@Composable
+private fun Brick(
+    modifier: Modifier, month: Int, days: Int, word: String,
+    picked: Boolean, isCurrent: Boolean, onClick: () -> Unit
+) {
+    val tier = when {
+        days == 0 -> 0; days <= 3 -> 1; days <= 6 -> 2; days <= 9 -> 3
+        days <= 13 -> 4; days <= 18 -> 5; days <= 24 -> 6; else -> 7
+    }
+    val face = listOf(
+        Color(0xFFE6DAC0), Color(0xFFD46E4E), Color(0xFFBC5236), Color(0xFFA03B27),
+        Color(0xFF7E2A1C), Color(0xFF5C1C12), Color(0xFF3C100A), Color(0xFF1E0402)
+    )[tier]
+    val ink = when {
+        tier == 0 -> Color(0xFFC4B294)
+        tier <= 4 -> Color(0xFFFBF4E6)
+        else -> Color(0xFFF0E3CB)
+    }
+    val monthNames = listOf("正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","冬月","腊月")
+    val frontChar = listOf("正","二","三","四","五","六","七","八","九","十","冬","腊")[month - 1]
+    val easing = CubicBezierEasing(0.2f, 0.72f, 0.16f, 1f)
+    val enterDur = listOf(290, 560, 660, 750, 840, 930, 1020, 1100)[tier]
+    val angle = remember { Animatable(180f) }
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        angle.animateTo(if (picked) 180f else 0f, tween(enterDur, easing = easing))
+        entered = true
+    }
+    LaunchedEffect(picked) {
+        if (entered) angle.animateTo(if (picked) 180f else 0f, tween(640, easing = easing))
+    }
+    val breathe = remember { Animatable(0.82f) }
+    LaunchedEffect(isCurrent, picked) {
+        if (isCurrent && !picked) {
+            while (true) {
+                breathe.animateTo(0.86f, tween(2750, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                breathe.animateTo(0.78f, tween(2750, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+        } else breathe.snapTo(1f)
+    }
+    val a = angle.value
+    Box(
+        modifier.height(66.dp)
+            .shadow(if (picked) 9.dp else 1.5.dp, RoundedCornerShape(1.dp))
+            .clip(RoundedCornerShape(1.dp)).background(face)
+            .graphicsLayer {
+                rotationY = a
+                cameraDistance = 12f * density
+                translationY = if (picked) -2f * density else 0f
+                alpha = breathe.value
+            }
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        if (a <= 90f) {
+            Text(frontChar, fontSize = 26.sp, fontFamily = T.calli, color = ink.copy(alpha = 0.55f))
+        } else {
+            Column(
+                Modifier.graphicsLayer { rotationY = 180f },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (word == "·") {
+                    Text(monthNames[month - 1], fontSize = 23.sp, fontFamily = T.calli,
+                        color = ink.copy(alpha = 0.5f))
+                } else {
+                    Text(word, fontSize = 35.sp, fontFamily = T.calli, color = ink, lineHeight = 38.sp)
+                    Text("${monthNames[month - 1]}·${days}天", fontSize = 9.sp,
+                        fontFamily = T.calli, color = ink.copy(alpha = 0.72f))
+                }
+            }
+        }
     }
 }
