@@ -55,11 +55,11 @@ fun DiaryScreen(content: @Composable ColumnScope.() -> Unit) {
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 22.dp)
         ) {
-            Spacer(Modifier.height(44.dp))
+            Spacer(Modifier.statusBarsPadding().height(26.dp))
             content()
-            Spacer(Modifier.height(110.dp))
+            Spacer(Modifier.height(100.dp))
         }
     }
 }
@@ -119,5 +119,46 @@ fun GhostBtn(text: String, onClick: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 11.dp)
     ) {
         Text(text, fontSize = Type.sub, color = T.sub)
+    }
+}
+
+/** 原型页眉：27sp 宋体标题 + 12.5sp 副题（.ptitle/.psub），右侧可放齿轮等 */
+@Composable
+fun PageHead(title: String, sub: String = "", index: Int = 0, trailing: @Composable () -> Unit = {}) {
+    Row(Modifier.fallingIn(index).fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif,
+                color = T.ink, letterSpacing = 1.3.sp, lineHeight = 32.sp)
+            if (sub.isNotEmpty()) {
+                Spacer(Modifier.height(5.dp))
+                Text(sub, fontSize = 12.5.sp, color = T.sub, lineHeight = 21.sp)
+            }
+        }
+        trailing()
+    }
+}
+
+/** 原型区块标题：主色圆点 + 17sp 宋体 + 右侧小字 */
+@Composable
+fun BlockTitle(title: String, right: String = "") {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.brand))
+        Spacer(Modifier.width(9.dp))
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
+        Spacer(Modifier.weight(1f))
+        if (right.isNotEmpty()) Text(right, fontSize = 11.5.sp, color = T.sub)
+    }
+}
+
+/** 原型主按钮：通栏 48dp、圆角 14、主色实心白字，每页至多一个 */
+@Composable
+fun PrimaryBtn(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().height(48.dp)
+            .clip(RoundedCornerShape(14.dp)).background(T.brand)
+            .pressClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 0.6.sp)
     }
 }

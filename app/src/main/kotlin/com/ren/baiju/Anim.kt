@@ -57,13 +57,13 @@ fun countUpNumber(target: Int, start: Boolean = true): Int {
 fun Modifier.stagger(index: Int): Modifier = composed {
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(index * 18L)
+        delay(index * 14L)
         started = true
     }
     val alpha by animateFloatAsState(if (started) 1f else 0f, tween(300), label = "stagA$index")
     val ty by animateFloatAsState(
-        if (started) 0f else 13f,
-        tween(420, easing = FastOutSlowInEasing),
+        if (started) 0f else 10f,
+        tween(360, easing = FastOutSlowInEasing),
         label = "stagY$index"
     )
     this.graphicsLayer(alpha = alpha, translationY = ty)
@@ -72,10 +72,10 @@ fun Modifier.stagger(index: Int): Modifier = composed {
 private val DropEasing = CubicBezierEasing(0.22f, 0.9f, 0.28f, 1f)
 
 fun Modifier.fallingIn(index: Int): Modifier = composed {
-    val y = remember { Animatable(22f) }
+    val y = remember { Animatable(14f) }
     LaunchedEffect(Unit) {
-        delay((min(index, 11) * 22).toLong())
-        y.animateTo(0f, tween(durationMillis = 460, easing = DropEasing))
+        delay((min(index, 8) * 16).toLong())
+        y.animateTo(0f, tween(durationMillis = 380, easing = DropEasing))
     }
     graphicsLayer {
         translationY = y.value.dp.toPx()
