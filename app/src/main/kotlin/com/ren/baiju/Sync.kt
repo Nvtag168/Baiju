@@ -200,6 +200,43 @@ object Sync {
         return n
     }
 
+    /**
+     * 下载时把电脑上有、本机缺的照片拉回来。
+     * applySync 只写了记录（files/memories/<file> 路径），文件本身不会自己出现。
+     * 对每个记忆条目：本机文件在就跳过；缺的按文件名 GET /photos/<name> 取回写盘。
+     */
+    private fun pullPhotos(ctx: Context, repo: Repo, base: String): Int {
+        var n = 0
+        val dir = File(ctx.filesDir, "memories")
+        for (m in repo.memories()) {
+            if (m.path.isEmpty()) continue
+            val f = File(m.path)
+            if (f.exists() && f.length() > 0L) continue
+            val name = f.name
+            if (name.isBlank()) continue
+            try {
+                val conn = URL("$base/photos/$name").openConnection() as HttpURLConnection
+                conn.connectTimeout = 8000; conn.readTimeout = 20000
+                conn.setRequestProperty("X-Token", getToken(ctx))
+                val code = conn.responseCode
+                if (code == 200) {
+                    val bytes = conn.inputStream.use { it.readBytes() }
+                    conn.disconnect()
+                    if (bytes.isNotEmpty()) {
+                        dir.mkdirs()
+                        File(dir, name).writeBytes(bytes)
+                        n++
+                    }
+                } else {
+                    conn.disconnect()
+                }
+            } catch (e: Exception) {
+                // 一张失败不影响别的，下次同步再试
+            }
+        }
+        return n
+    }
+
     private fun shrink(f: File): ByteArray {
         val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.absolutePath, probe)
@@ -229,7 +266,13 @@ object Sync {
             val dataObj = obj.getJSONObject("data")
             val map = jsonToMap(dataObj)
             withContext(Dispatchers.Main) { repo.applySync(map) }
-            Result.Ok("已从电脑同步下来")
+
+            // 把电脑上有的照片、本机缺的拉回来：记录里只有文件名，图本体存在电脑 photos/ 里
+            val pulled = pullPhotos(ctx, repo, b)
+            if (pulled > 0)
+                Result.Ok("已从电脑同步下来，照片补回 $pulled 张")
+            else
+                Result.Ok("已从电脑同步下来")
         } catch (e: Exception) {
             Result.Fail("下载失败：${e.message ?: "未知错误"}")
         }
