@@ -276,11 +276,25 @@ fun YearPage() {
                     Spacer(Modifier.height(10.dp))
                     Text("%02d".format(m), fontSize = 10.sp, color = Color.White.copy(0.8f))
                     Spacer(Modifier.height(6.dp))
-                    Text(monthWord[m - 1], fontSize = 30.sp, fontFamily = T.calli,
-                        style = androidx.compose.ui.text.TextStyle(
-                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color(0xFFF6D98B), Color(0xFFD9A441), Color(0xFFF9E7B8), Color(0xFFB97F26)))),
-                        lineHeight = 34.sp)
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(monthWord[m - 1], fontSize = 30.sp, fontFamily = T.calli,
+                            style = androidx.compose.ui.text.TextStyle(
+                                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(Color(0xFF8A5A14), Color(0xFFF6D98B), Color(0xFFFFF3C4),
+                                        Color(0xFFD9A441), Color(0xFF7A4E10), Color(0xFFF1CD72))),
+                                shadow = androidx.compose.ui.graphics.Shadow(
+                                    Color(0x66000000), androidx.compose.ui.geometry.Offset(0f, 2f), 3f)),
+                            lineHeight = 34.sp)
+                        // 烫钻闪点
+                        androidx.compose.foundation.Canvas(Modifier.size(34.dp)) {
+                            val rnd = kotlin.random.Random(m * 31)
+                            repeat(14) {
+                                drawCircle(Color.White.copy(0.85f), radius = rnd.nextFloat() * 1.6f + 0.6f,
+                                    center = androidx.compose.ui.geometry.Offset(
+                                        rnd.nextFloat() * size.width, rnd.nextFloat() * size.height))
+                            }
+                        }
+                    }
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.width(20.dp).height(1.dp).background(Color.White.copy(0.55f)))
                     Spacer(Modifier.height(7.dp))
