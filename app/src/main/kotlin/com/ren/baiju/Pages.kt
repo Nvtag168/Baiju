@@ -271,7 +271,6 @@ fun YearPage() {
                         .padding(top = 10.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // 签头小孔
                     Box(Modifier.size(9.dp).clip(CircleShape)
                         .background(T.bg).border(1.5.dp, Color.White.copy(0.7f), CircleShape))
                     Spacer(Modifier.height(10.dp))
@@ -283,131 +282,6 @@ fun YearPage() {
                     Box(Modifier.width(20.dp).height(1.dp).background(Color.White.copy(0.55f)))
                     Spacer(Modifier.height(7.dp))
                     Text("$n 篇", fontSize = 10.5.sp, color = Color.White.copy(0.92f))
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-                            Text(e.body, fontSize = Type.bodyS, color = T.ink2, lineHeight = 21.sp, maxLines = 3)
-                        }
-                    }
-                    if (i < sameDay.size - 1) {
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(22.dp))
-
-        BurnSection(repo, System.currentTimeMillis(), 2)
-        Spacer(Modifier.height(22.dp))
-        FlagsSection(repo, 3)
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("记忆复现", "同一个地方")
-        MemorySection(
-            repo = repo,
-            refreshKey = version,
-            onChanged = { version++ },
-            onOpenGroup = { memoryPlace = it }
-        )
-        Spacer(Modifier.height(40.dp))
-    }
-}
-
-/** 04 年谱：墨 hero + 十二个月格 + 这一年的四个数 + 重读 */
-@Composable
-fun YearPage() {
-    val ctx = LocalContext.current
-    val repo = remember { Store.get(ctx) }
-    val entries = remember { repo.entries(2000) }
-    var opened by remember { mutableStateOf<DiaryEntry?>(null) }
-    var monthPick by rememberSaveable { mutableStateOf<Int?>(null) }
-    var monthsOpen by rememberSaveable { mutableStateOf(false) }
-    if (opened != null) {
-        DiaryDetailView(entry = opened!!, repo = repo, onBack = { opened = null })
-        return
-    }
-    val cal = java.util.Calendar.getInstance()
-    val year = cal.get(java.util.Calendar.YEAR)
-    val thisYear = entries.filter { it.dateKey.startsWith("$year-") }
-    val byMonth = (1..12).map { m -> thisYear.filter { it.dateKey.substring(5, 7).toInt() == m } }
-    val monthWord = byMonth.map { list ->
-        list.map { it.dateKey }.distinct().mapNotNull { repo.char(it)?.ch }.groupingBy { it }.eachCount()
-            .maxByOrNull { it.value }?.key ?: "·"
-    }
-    val totalChars = thisYear.sumOf { it.title.length + it.body.length }
-    val daysWritten = thisYear.map { it.dateKey }.distinct().size
-    val streak = longestStreak(thisYear.map { it.dateKey }.distinct().sorted())
-    val topChar = thisYear.map { it.dateKey }.distinct().mapNotNull { repo.char(it)?.ch }
-        .groupingBy { it }.eachCount().maxByOrNull { it.value }
-    val photoCount = remember { repo.memories().size }
-    val currentMonth = cal.get(java.util.Calendar.MONTH) + 1
-
-    DiaryScreen {
-        PageHead("年谱", "一年摊开看，是一张纸上的十二个格子。", index = 0)
-
-        // 墨 hero
-        Column(
-            Modifier.fallingIn(1).fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp)).background(T.deep)
-                .border(1.dp, Color(0x12FFFFFF), RoundedCornerShape(20.dp))
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("${thisYear.size}", fontSize = 52.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.onDeep, lineHeight = 54.sp)
-                Spacer(Modifier.width(6.dp))
-                Text("篇", fontSize = 14.sp, color = Color(0xFFC4B7A2), modifier = Modifier.padding(bottom = 8.dp))
-                Spacer(Modifier.weight(1f))
-                Text("年 谱", fontSize = 15.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.onDeep.copy(0.85f), letterSpacing = 4.sp,
-                    modifier = Modifier.padding(bottom = 8.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (thisYear.isEmpty()) "今年还没写。第一篇写下，年谱就开始了。"
-                else "从 ${dateLabel(thisYear.minOf { it.dateKey })} 写到现在 · 写了 $daysWritten 天",
-                fontSize = 12.5.sp, color = Color(0xFFC4B7A2), lineHeight = 19.sp
-            )
-        }
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("十二个月", "横着滑 · 点一签看当月")
-        // 签筒：十二支月签横排，柱高=篇数，当月红签
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            (1..12).forEach { m ->
-                val isCurrent = m == currentMonth
-                val picked = monthPick == m
-                val n = byMonth[m - 1].size
-                val maxN = maxOf(1, byMonth.maxOf { it.size })
-                Column(
-                    Modifier.width(52.dp).height(168.dp)
-                        .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                        .background(when { isCurrent -> T.brand; picked -> T.brand.copy(0.16f); else -> T.surface })
-                        .border(1.dp, if (picked && !isCurrent) T.brand else T.hair,
-                            RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                        .clickable { monthPick = if (picked) null else m }
-                        .padding(top = 12.dp, bottom = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("%02d".format(m), fontSize = 10.sp,
-                        color = if (isCurrent) Color.White.copy(0.75f) else T.sub)
-                    Spacer(Modifier.height(8.dp))
-                    Text(monthWord[m - 1], fontSize = 26.sp, fontFamily = T.serif,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isCurrent) Color.White else T.ink, lineHeight = 30.sp)
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.width(18.dp).height((6 + 44f * n / maxN).dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(if (isCurrent) Color.White.copy(0.85f) else T.brand.copy(if (n == 0) 0.18f else 0.75f)))
-                    Spacer(Modifier.height(6.dp))
-                    Text("$n 篇", fontSize = 10.sp,
-                        color = if (isCurrent) Color.White.copy(0.85f) else T.sub)
                 }
             }
         }
