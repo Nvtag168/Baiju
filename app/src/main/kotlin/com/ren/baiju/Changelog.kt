@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.7.0.7"
+const val CURRENT_VERSION = "v1.7.0.8"
 
 data class Release(
     val version: String,
@@ -16,7 +16,7 @@ data class Release(
 
 val RELEASES: List<Release> = listOf(
     Release(
-        "v1.7.0.7", "12-12", listOf(
+        "v1.7.0.8", "12-12", listOf(
             "修桌面图标变黑的问题"
         )
     ),
