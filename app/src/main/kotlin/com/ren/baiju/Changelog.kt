@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.7.2.3"
+const val CURRENT_VERSION = "v1.7.2.4"
 
 data class Release(
     val version: String,
@@ -15,6 +15,12 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.7.2.4", "12-12", listOf(
+            "这一版把年谱砖墙的材质和日记页的改动正式出包，和上一版的照片同步合在一起",
+            "包里的版本号终于和包名对上了：之前桌面上那个叫 1.7.2.3 的包，里头装的其实是 1.7.2.2"
+        )
+    ),
     Release(
         "v1.7.2.3", "12-12", listOf(
             "手机从电脑同步时，会把电脑上存的记忆照片一起补回来了——以前只同步文字记录，图留在电脑上取不回来，这版会按记录把缺的图拉回手机"

@@ -12,8 +12,8 @@ android {
         applicationId = "com.ren.baiju"
         minSdk = 26
         targetSdk = 36
-        versionCode = 193
-        versionName = "v1.7.2.3"
+        versionCode = 194
+        versionName = "v1.7.2.4"
     }
 
     signingConfigs {
