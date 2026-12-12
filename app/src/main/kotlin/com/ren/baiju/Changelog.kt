@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.7.1.6"
+const val CURRENT_VERSION = "v1.7.1.7"
 
 data class Release(
     val version: String,
@@ -15,6 +15,11 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.7.1.7", "12-12", listOf(
+            "字墙默认只看当月，点右上角 365 按钮展开全年字墙，再点收回"
+        )
+    ),
     Release(
         "v1.7.1.6", "12-12", listOf(
             "月签换成木质签：不透明木色，写得越多木色越深，有厚度",
