@@ -117,10 +117,10 @@ fun MinePage() {
             val written = entries.map { it.dateKey }.toSet()
             val yearNow = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                (0 until 13).forEach { r ->
+                (0 until 19).forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        (0 until 28).forEach { c ->
-                            val day = r * 28 + c
+                        (0 until 20).forEach { c ->
+                            val day = r * 20 + c
                             if (day < 365) {
                                 val cal = java.util.Calendar.getInstance().apply {
                                     set(yearNow, 0, 1); add(java.util.Calendar.DAY_OF_YEAR, day)
@@ -133,13 +133,13 @@ fun MinePage() {
                                     java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
                                     java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH))
                                 Box(Modifier.weight(1f).aspectRatio(1f)
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .clip(RoundedCornerShape(1.5.dp))
                                     .background(if (key in written) T.brand else Color.Transparent)
                                     .border(if (key == todayKey) 1.5.dp else 1.dp,
                                         when { key == todayKey -> Color(0xFFD9A441)
                                                key in written -> T.brand
                                                else -> T.hair.copy(0.8f) },
-                                        RoundedCornerShape(3.dp)))
+                                        RoundedCornerShape(1.5.dp)))
                             } else Spacer(Modifier.weight(1f))
                         }
                     }

@@ -282,7 +282,7 @@ fun YearPage() {
                     Spacer(Modifier.height(10.dp))
                     Text("%02d".format(m), fontSize = 10.sp, color = Color.White.copy(0.8f))
                     Spacer(Modifier.height(6.dp))
-                    Box(contentAlignment = Alignment.Center) {
+                    if (monthWord[m - 1] != "·") Box(contentAlignment = Alignment.Center) {
                         Text(monthWord[m - 1], fontSize = 30.sp, fontFamily = T.calli,
                             style = androidx.compose.ui.text.TextStyle(
                                 brush = androidx.compose.ui.graphics.Brush.linearGradient(
