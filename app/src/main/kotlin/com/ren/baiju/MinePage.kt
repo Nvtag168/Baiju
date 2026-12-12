@@ -129,8 +129,8 @@ fun MinePage() {
                                     cal.get(java.util.Calendar.YEAR),
                                     cal.get(java.util.Calendar.MONTH) + 1,
                                     cal.get(java.util.Calendar.DAY_OF_MONTH))
-                                Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
-                                    .background(if (key in written) T.brand else T.hair.copy(0.55f)))
+                                Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(2.5.dp))
+                                    .background(if (key in written) T.brand else T.hair.copy(0.45f)))
                             } else Spacer(Modifier.weight(1f))
                         }
                     }
