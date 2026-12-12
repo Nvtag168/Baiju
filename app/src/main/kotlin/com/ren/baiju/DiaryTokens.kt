@@ -37,6 +37,7 @@ object T {
     val navBg = Color(0xFFFCF8EE) // 原型 --navbg 同纸提亮实色
 
     val serif = FontFamily.Serif
+    val calli = FontFamily(androidx.compose.ui.text.font.Font(com.ren.baiju.R.font.mashanzheng))
     val sans = FontFamily.Default
 }
 

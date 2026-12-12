@@ -276,8 +276,11 @@ fun YearPage() {
                     Spacer(Modifier.height(10.dp))
                     Text("%02d".format(m), fontSize = 10.sp, color = Color.White.copy(0.8f))
                     Spacer(Modifier.height(6.dp))
-                    Text(monthWord[m - 1], fontSize = 27.sp, fontFamily = T.serif,
-                        fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 31.sp)
+                    Text(monthWord[m - 1], fontSize = 30.sp, fontFamily = T.calli,
+                        style = androidx.compose.ui.text.TextStyle(
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color(0xFFF6D98B), Color(0xFFD9A441), Color(0xFFF9E7B8), Color(0xFFB97F26)))),
+                        lineHeight = 34.sp)
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.width(20.dp).height(1.dp).background(Color.White.copy(0.55f)))
                     Spacer(Modifier.height(7.dp))

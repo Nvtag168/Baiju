@@ -179,10 +179,10 @@ private fun OneCharCard(repo: Repo, dateKey: String, index: Int = 0) {
                 BasicTextField(
                     value = draft, onValueChange = { if (it.length <= 1) draft = it },
                     modifier = Modifier.width(160.dp),
-                    textStyle = TextStyle(fontSize = 92.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink),
+                    textStyle = TextStyle(fontSize = 96.sp, fontFamily = T.calli, color = T.ink),
                     cursorBrush = SolidColor(T.brand),
                     decorationBox = { inner ->
-                        if (draft.isEmpty()) Text("字", fontSize = 92.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
+                        if (draft.isEmpty()) Text("字", fontSize = 96.sp, fontFamily = T.calli, color = T.ink)
                         inner()
                     }
                 )
@@ -202,7 +202,7 @@ private fun OneCharCard(repo: Repo, dateKey: String, index: Int = 0) {
         } else {
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(ch, fontSize = Type.zi, fontWeight = FontWeight.Bold, fontFamily = T.serif,
+                Text(ch, fontSize = Type.zi, fontFamily = T.calli,
                     color = T.ink, modifier = Modifier.graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale))
             }
             Spacer(Modifier.height(8.dp))
@@ -480,7 +480,7 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Top) {
             Text(
-                ch, fontSize = 84.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                ch, fontSize = 88.sp, fontFamily = T.calli,
                 color = Color(0xFFF8F2E3), lineHeight = 86.sp
             )
             Spacer(Modifier.weight(1f))
