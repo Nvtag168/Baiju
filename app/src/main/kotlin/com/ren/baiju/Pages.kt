@@ -260,18 +260,18 @@ fun YearPage() {
                 val picked = monthPick == m
                 val n = byMonth[m - 1].size
                 val maxN = maxOf(1, byMonth.maxOf { it.size })
-                val depth = if (isCurrent) 1f else 0.25f + 0.55f * n / maxN
+                val depth = if (isCurrent) 1f else 0.35f + 0.5f * n / maxN
+                val woodTop = androidx.compose.ui.graphics.lerp(Color(0xFFE8D3AC), Color(0xFF9A6B3F), depth)
+                val woodMid = androidx.compose.ui.graphics.lerp(Color(0xFFDDBE8E), Color(0xFF7C5228), depth)
+                val woodBot = androidx.compose.ui.graphics.lerp(Color(0xFFC9A66B), Color(0xFF5E3D1C), depth)
                 Column(
                     Modifier.width(54.dp).height(176.dp)
-                        .shadow(6.dp, RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                        .shadow(8.dp, RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
                         .clip(RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(T.brand.copy(depth).copy(alpha = 1f).let {
-                                androidx.compose.ui.graphics.lerp(it, Color.White, 0.22f) },
-                                T.brand.copy(depth),
-                                androidx.compose.ui.graphics.lerp(T.brand.copy(depth), Color.Black, 0.28f))))
+                            listOf(woodTop, woodMid, woodBot)))
                         .border(if (picked) 2.dp else 1.dp,
-                            if (picked) T.ink.copy(0.55f) else T.brand.copy(0.35f),
+                            if (picked) T.brand else Color(0xFF4A3018).copy(0.55f),
                             RoundedCornerShape(topStart = 27.dp, topEnd = 27.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
                         .clickable { monthPick = if (picked) null else m }
                         .padding(top = 10.dp, bottom = 12.dp),
@@ -301,6 +301,12 @@ fun YearPage() {
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(listOf("正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","冬月","腊月")[m - 1],
+                        fontSize = 11.sp, fontFamily = T.calli, color = Color(0xFFFFF3DC).copy(0.92f),
+                        letterSpacing = 2.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("〜〜", fontSize = 9.sp, color = Color(0xFFFFF3DC).copy(0.6f))
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.width(20.dp).height(1.dp).background(Color.White.copy(0.55f)))
                     Spacer(Modifier.height(7.dp))
