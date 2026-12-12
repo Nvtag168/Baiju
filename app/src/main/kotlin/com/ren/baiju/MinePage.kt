@@ -129,8 +129,17 @@ fun MinePage() {
                                     cal.get(java.util.Calendar.YEAR),
                                     cal.get(java.util.Calendar.MONTH) + 1,
                                     cal.get(java.util.Calendar.DAY_OF_MONTH))
-                                Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(2.5.dp))
-                                    .background(if (key in written) T.brand else T.hair.copy(0.45f)))
+                                val todayKey = "%04d-%02d-%02d".format(yearNow,
+                                    java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
+                                    java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH))
+                                Box(Modifier.weight(1f).aspectRatio(1f)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(if (key in written) T.brand else Color.Transparent)
+                                    .border(if (key == todayKey) 1.5.dp else 1.dp,
+                                        when { key == todayKey -> Color(0xFFD9A441)
+                                               key in written -> T.brand
+                                               else -> T.hair.copy(0.8f) },
+                                        RoundedCornerShape(3.dp)))
                             } else Spacer(Modifier.weight(1f))
                         }
                     }
