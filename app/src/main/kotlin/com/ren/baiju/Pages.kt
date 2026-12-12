@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -246,61 +248,44 @@ fun YearPage() {
         }
         Spacer(Modifier.height(22.dp))
 
-        BlockTitle("十二个月", if (monthsOpen) "点一格看当月" else "点开看全年")
-        Column(Modifier.fillMaxWidth().paperCard().animateContentSize(tween(340, easing = CubicBezierEasing(0.22f, 0.9f, 0.28f, 1f))).padding(18.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { monthsOpen = !monthsOpen },
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(monthWord[currentMonth - 1], fontSize = 34.sp, fontFamily = T.serif,
-                    fontWeight = FontWeight.Bold, color = T.brand, lineHeight = 38.sp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("${currentMonth}月 · ${byMonth[currentMonth - 1].size} 篇", fontSize = Type.body,
-                        fontWeight = FontWeight.Bold, color = T.ink)
-                    Spacer(Modifier.height(3.dp))
-                    Text(if (monthsOpen) "收起十二个月" else "展开十二个月", fontSize = Type.tiny, color = T.sub)
+        BlockTitle("十二个月", "横着滑 · 点一签看当月")
+        // 签筒：十二支月签横排，柱高=篇数，当月红签
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            (1..12).forEach { m ->
+                val isCurrent = m == currentMonth
+                val picked = monthPick == m
+                val n = byMonth[m - 1].size
+                val maxN = maxOf(1, byMonth.maxOf { it.size })
+                Column(
+                    Modifier.width(52.dp).height(168.dp)
+                        .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+                        .background(when { isCurrent -> T.brand; picked -> T.brand.copy(0.16f); else -> T.card })
+                        .border(1.dp, if (picked && !isCurrent) T.brand else T.hair,
+                            RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+                        .clickable { monthPick = if (picked) null else m }
+                        .padding(top = 12.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("%02d".format(m), fontSize = 10.sp,
+                        color = if (isCurrent) Color.White.copy(0.75f) else T.sub)
+                    Spacer(Modifier.height(8.dp))
+                    Text(monthWord[m - 1], fontSize = 26.sp, fontFamily = T.serif,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCurrent) Color.White else T.ink, lineHeight = 30.sp)
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.width(18.dp).height((6 + 44f * n / maxN).dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (isCurrent) Color.White.copy(0.85f) else T.brand.copy(if (n == 0) 0.18f else 0.75f)))
+                    Spacer(Modifier.height(6.dp))
+                    Text("$n 篇", fontSize = 10.sp,
+                        color = if (isCurrent) Color.White.copy(0.85f) else T.sub)
                 }
-                Text(if (monthsOpen) "⌃" else "⌄", fontSize = 20.sp, color = T.sub)
-            }
-            if (monthsOpen) {
-            Spacer(Modifier.height(16.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            (0..2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    (1..4).forEach { col ->
-                        val m = row * 4 + col
-                        val isCurrent = m == currentMonth
-                        val picked = monthPick == m
-                        Column(
-                            Modifier.weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    when {
-                                        isCurrent -> T.brand
-                                        picked -> T.brand.copy(0.14f)
-                                        else -> Color(0x0EB4432F)
-                                    }
-                                )
-                                .border(1.dp, if (picked && !isCurrent) T.brand else T.hair, RoundedCornerShape(16.dp))
-                                .clickable { monthPick = if (picked) null else m }
-                                .padding(vertical = 14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("%02d".format(m), fontSize = 10.sp,
-                                color = if (isCurrent) Color.White.copy(0.75f) else T.sub)
-                            Spacer(Modifier.height(4.dp))
-                            Text(monthWord[m - 1], fontSize = 23.sp, fontFamily = T.serif,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isCurrent) Color.White else T.ink, lineHeight = 26.sp)
-                            Spacer(Modifier.height(4.dp))
-                            Text("${byMonth[m - 1].size} 篇", fontSize = 10.5.sp,
-                                color = if (isCurrent) Color.White.copy(0.85f) else T.sub)
-                        }
-                    }
-                }
-            }
-            }
             }
         }
+        Spacer(Modifier.height(6.dp))
         val pickedMonth = monthPick
         if (pickedMonth != null) {
             Spacer(Modifier.height(14.dp))
