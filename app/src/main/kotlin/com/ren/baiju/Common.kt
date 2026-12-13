@@ -2,13 +2,18 @@ package com.ren.baiju
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,11 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -160,5 +169,116 @@ fun PrimaryBtn(text: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Text(text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 0.6.sp)
+    }
+}
+
+/**
+ * 读一篇旧文 —— 也是改一篇旧文。
+ *
+ * 「往回翻」「回望 · 往年今日」「年谱 · 重读」三个入口都走这一个，以前是两套几乎一样的实现，
+ * 一套能改一套看着像只读，用户分不出来，改出来的行为还不一致。
+ *
+ * 字直接写在正文位置，点哪改哪，不用先进编辑态：这是自己的日记，不是文档审阅。
+ * 停手一秒多存一次；点返回、按系统返回键都先存再走。
+ */
+@Composable
+fun EntryEditor(entry: DiaryEntry, repo: Repo, onBack: () -> Unit) {
+    var title by remember(entry.id) { mutableStateOf(TextFieldValue(entry.title)) }
+    var body by remember(entry.id) { mutableStateOf(TextFieldValue(entry.body)) }
+    var written by remember(entry.id) { mutableStateOf(entry.updatedAt) }
+    var baseline by remember(entry.id) { mutableStateOf(entry.title to entry.body) }
+    var status by remember(entry.id) { mutableStateOf("点字就能改") }
+    val haptic = rememberTapFeedback()
+
+    fun persist() {
+        val t = title.text
+        val b = body.text
+        if (t == baseline.first && b == baseline.second) return
+        repo.saveEntryById(entry.id, t, b)
+        written = System.currentTimeMillis()
+        baseline = t to b
+        status = "已存"
+        haptic()
+    }
+
+    fun leave() {
+        persist()
+        onBack()
+    }
+
+    var dirty by remember(entry.id) { mutableStateOf(false) }
+    dirty = title.text != baseline.first || body.text != baseline.second
+
+    LaunchedEffect(title.text, body.text, Toggles.autoSave) {
+        if (!dirty) return@LaunchedEffect
+        if (!Toggles.autoSave) {
+            // 开关关了就别偷偷存：只说一声「还没存」，存档的主动权交回去
+            status = "未存，点这行就存"
+            return@LaunchedEffect
+        }
+        status = "存中…"
+        delay(1100)
+        if (title.text != baseline.first || body.text != baseline.second) persist()
+    }
+
+    // 切页、退到后台都可能直接销毁这棵树，走 onDispose 兜一次，别丢字
+    DisposableEffect(Unit) { onDispose { persist() } }
+
+    BackHandler { leave() }
+
+    DiaryScreen {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "‹ 返回", fontSize = Type.body, color = T.brandTx,
+                modifier = Modifier.clickable(
+                    interactionSource = null, indication = null
+                ) { leave() }.padding(vertical = 4.dp, horizontal = 2.dp)
+            )
+            Spacer(Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(dateLabel(entry.dateKey), fontSize = Type.tiny, color = T.sub)
+                Spacer(Modifier.height(2.dp))
+                Text("最后书写 ${writtenLabel(written)}", fontSize = Type.tiny, color = T.sub.copy(0.75f))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            if (!Toggles.autoSave && dirty) "未存，点这行就存" else status,
+            fontSize = Type.tiny, color = T.brandTx.copy(0.8f),
+            modifier = Modifier.clickable(interactionSource = null, indication = null) { persist() }
+                .padding(vertical = 2.dp)
+        )
+        Spacer(Modifier.height(10.dp))
+        BasicTextField(
+            value = title,
+            onValueChange = { if ('\n' !in it.text) title = it },
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(
+                fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                fontFamily = T.serif, color = T.ink, lineHeight = 30.sp
+            ),
+            cursorBrush = SolidColor(T.brand),
+            decorationBox = { inner ->
+                if (title.text.isEmpty()) Text("这一篇没写标题", fontSize = 22.sp,
+                    fontFamily = T.serif, color = T.sub.copy(0.45f))
+                inner()
+            }
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+        Spacer(Modifier.height(14.dp))
+        BasicTextField(
+            value = body,
+            onValueChange = { body = it },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
+            textStyle = TextStyle(fontSize = Type.bodyS, color = T.ink2, lineHeight = Toggles.bodyText * 1.62f),
+            cursorBrush = SolidColor(T.brand),
+            decorationBox = { inner ->
+                if (body.text.isEmpty()) Text("这一篇没有正文", fontSize = Type.bodyS, color = T.sub.copy(0.45f))
+                inner()
+            }
+        )
+        Spacer(Modifier.height(20.dp))
+        Text("改完自己就存了，不用按保存。", fontSize = Type.tiny, color = T.sub.copy(0.6f))
     }
 }

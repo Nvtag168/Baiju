@@ -72,6 +72,8 @@ fun Modifier.stagger(index: Int): Modifier = composed {
 private val DropEasing = CubicBezierEasing(0.22f, 0.9f, 0.28f, 1f)
 
 fun Modifier.fallingIn(index: Int): Modifier = composed {
+    // 关掉动效就是真的不动：连那 1% 的缩放都不做，页面直接在那儿
+    if (!Toggles.motion) return@composed this
     val y = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         delay((min(index, 8) * 16).toLong())
@@ -94,7 +96,8 @@ fun Modifier.pressClickable(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        if (pressed) targetScale else 1f,
+        // 动效关掉就不做按压缩放，只剩点得响
+        if (pressed && Toggles.motion) targetScale else 1f,
         spring(stiffness = 500f, dampingRatio = 0.6f),
         label = "pressScale"
     )

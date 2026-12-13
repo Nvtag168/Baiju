@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,6 +59,44 @@ data class Flag(
 
 data class ChangeRecord(val entityId: String, val op: String, val at: Long)
 
+/**
+ * 一条记录归哪一天，只由这个函数说了算。
+ *
+ * 原来直接用系统日期，凌晨 1 点写就成了新的一天。现在先减掉设置里的偏移：
+ * dayStart = 4，凌晨 4 点之前都还属于前一天 —— 「过了零点还在写，算昨天的」
+ * 不是特例，就是这个减法。
+ *
+ * 已经写进库的 date_key 不会因此变动，日界线只影响之后新写的。
+ */
+private val DAY_FMT = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+fun dayKeyOf(ms: Long): String =
+    DAY_FMT.format(Date(ms - Toggles.dayStart * 3600_000L))
+
+/**
+ * 今天到底是哪一天，做成一个可观察的值。
+ *
+ * 页面里读 [Day.key] 就会跟着跨点自己重组；不读的地方仍用 repo.todayKey()。
+ * [roll] 在前台每分钟对一次表，跨点了就返回刚过去的那一天，好把它并成一则。
+ */
+object Day {
+    var key by mutableStateOf(dayKeyOf(System.currentTimeMillis()))
+        private set
+
+    fun roll(): String? {
+        val k = dayKeyOf(System.currentTimeMillis())
+        if (k == key) return null
+        val old = key
+        key = k
+        return old
+    }
+
+    /** 改了「一天从几点算起」之后立刻对表 */
+    fun refresh() {
+        key = dayKeyOf(System.currentTimeMillis())
+    }
+}
+
 interface Repo {
     // 日记正文
     fun todayKey(): String
@@ -70,11 +111,26 @@ interface Repo {
     fun saveEntryById(id: String, title: String, body: String)
     /** 新开一条：同一天可以有多篇，每篇各有自己的 id */
     fun newEntry(dateKey: String, title: String, body: String): String
+    /**
+     * 把某一天的多篇并成一则：按 createdAt 升序拼正文，第一条为主，
+     * 其余软删（deleted=1，不真删）。不足两篇返回 false。
+     */
+    fun mergeDay(dateKey: String): Boolean
+    /** 启动时补一次：把过去所有「同一天多篇」都并掉，返回并了几组 */
+    fun mergePastDays(): Int
     fun entryCount(): Int
 
     // 今日一字
     fun char(dateKey: String): OneChar?
+    // 一年三百六十五次单查太碎，字墙一次把整张表取走
+    fun charMap(): Map<String, String>
     fun saveChar(dateKey: String, ch: String, reason: String)
+    /**
+     * 抹掉某一天定下的字。
+     * 老版本默认每日一字会往里塞「熬」这类字，那不是自己选的，得能清理；
+     * 只动 one_char 这一行，当天的日记不碰。
+     */
+    fun deleteChar(dateKey: String)
 
     // 时光信件
     fun letters(): List<Letter>
@@ -154,7 +210,7 @@ class SqlRepo(ctx: Context) : Repo {
     private val db = Db(ctx).writableDatabase
     private val prefs = appCtx.getSharedPreferences("diary_prefs", Context.MODE_PRIVATE)
     private val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    override fun todayKey(): String = fmt.format(Date())
+    override fun todayKey(): String = dayKeyOf(System.currentTimeMillis())
 
     override fun entry(dateKey: String): DiaryEntry? {
         // 兼容老调用：返回当天最后写的那一篇
@@ -208,6 +264,61 @@ class SqlRepo(ctx: Context) : Repo {
         return c.use { if (it.moveToFirst()) it.getInt(0) else 0 }
     }
 
+    /**
+     * 并一组。
+     *
+     * 第一条（写得最早的那篇）当主记录，正文按时间顺序拼，段间空一行；
+     * 后面几篇如果有标题，标题也原样留成一段，不丢字、不加「11:20」这种前缀。
+     * 被并掉的只置 deleted=1 —— 软删，合错了还能从库里捞回来。
+     */
+    override fun mergeDay(dateKey: String): Boolean {
+        val list = entriesOfDay(dateKey).sortedBy { it.createdAt }
+        if (list.size < 2) return false
+        val main = list.first()
+        val rest = list.drop(1)
+
+        // 标题取最早的一个非空标题。如果它来自后面某一篇，那篇就不再把这个标题当正文重复一遍
+        val titleOwner = if (main.title.isNotBlank()) main else rest.firstOrNull { it.title.isNotBlank() }
+        val newTitle = titleOwner?.title ?: ""
+
+        val sb = StringBuilder(main.body)
+        rest.forEach { e ->
+            if (sb.isNotEmpty()) sb.append("\n\n")
+            if (e.title.isNotBlank() && e.id != titleOwner?.id) {
+                sb.append(e.title).append("\n\n")
+            }
+            sb.append(e.body)
+        }
+
+        val now = System.currentTimeMillis()
+        val latest = maxOf(main.updatedAt, rest.maxOf { it.updatedAt }, now)
+        val cv = ContentValues().apply {
+            put("title", newTitle)
+            put("body", sb.toString())
+            put("updated_at", latest)
+        }
+        db.update("entry", cv, "id=?", arrayOf(main.id))
+        log(main.id, "update", now)
+        rest.forEach { e ->
+            db.execSQL("UPDATE entry SET deleted=1 WHERE id=?", arrayOf(e.id))
+            log(e.id, "delete", now)
+        }
+        return true
+    }
+
+    override fun mergePastDays(): Int {
+        val today = todayKey()
+        val keys = mutableListOf<String>()
+        db.rawQuery(
+            "SELECT date_key FROM entry WHERE deleted=0 AND date_key < ? " +
+                "AND (length(body)>0 OR length(title)>0) GROUP BY date_key HAVING COUNT(*)>1",
+            arrayOf(today)
+        ).use { c -> while (c.moveToNext()) keys.add(c.getString(0)) }
+        var n = 0
+        keys.forEach { if (mergeDay(it)) n++ }
+        return n
+    }
+
     override fun char(dateKey: String): OneChar? {
         val c = db.query("one_char", null, "date_key=?", arrayOf(dateKey), null, null, null)
         return c.use {
@@ -218,12 +329,30 @@ class SqlRepo(ctx: Context) : Repo {
                 it.getLong(it.getColumnIndexOrThrow("updated_at"))) else null
         }
     }
+    override fun charMap(): Map<String, String> {
+        val m = HashMap<String, String>()
+        db.query("one_char", null, null, null, null, null, "date_key ASC").use { c ->
+            while (c.moveToNext()) {
+                val k = c.getString(c.getColumnIndexOrThrow("date_key"))
+                val ch = c.getString(c.getColumnIndexOrThrow("ch"))
+                if (!k.isNullOrBlank() && !ch.isNullOrBlank()) m[k] = ch.take(1)
+            }
+        }
+        return m
+    }
+
     override fun saveChar(dateKey: String, ch: String, reason: String) {
         val now = System.currentTimeMillis()
         val cv = ContentValues().apply { put("ch", ch); put("reason", reason); put("updated_at", now) }
         if (char(dateKey) == null) { cv.put("date_key", dateKey); db.insert("one_char", null, cv) }
         else db.update("one_char", cv, "date_key=?", arrayOf(dateKey))
         log("char:$dateKey", "upsert", now)
+    }
+
+    override fun deleteChar(dateKey: String) {
+        val now = System.currentTimeMillis()
+        db.delete("one_char", "date_key=?", arrayOf(dateKey))
+        log("char:$dateKey", "delete", now)
     }
 
     override fun letters(): List<Letter> {

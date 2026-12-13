@@ -35,6 +35,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 先把开关读进来，再上界面 —— 反过来的话第一帧永远是最亮的那个亮色
+        Toggles.load(this)
         // 屏蔽系统状态栏，内容从屏幕顶端铺开，不再重叠
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView)?.apply {
@@ -51,6 +53,32 @@ private val TAB_LABELS = listOf("日记", "信件", "回望", "年谱", "我的"
 fun DiaryApp() {
     // 用 saveable：拍完照从相机回来，系统要是回收重建了这个 Activity，得还停在原来那一页
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val repo = remember { Store.get(ctx) }
+
+    // 一天一篇：启动先补一次。关着 app 过零点的情况，靠这一步把过去那些「同日多篇」并掉
+    LaunchedEffect(Unit) {
+        if (Toggles.oneADay) repo.mergePastDays()
+    }
+
+    // 前台跨点：每分钟对一次表。变了就把刚过去的那天并成一则，
+    // 不用后台服务 —— app 没开着的时候，下次启动那条路会补上
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            val ended = Day.roll()
+            if (ended != null && Toggles.oneADay) repo.mergeDay(ended)
+        }
+    }
+
+    // 跟随系统深色：只有「跟着系统」开着的时候才由系统说了算。
+    // 手动拨过黑夜模式，设置里会把这一项自动关掉，免得两边打架
+    val cfg = LocalConfiguration.current
+    val night = (cfg.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+    LaunchedEffect(night) {
+        if (Toggles.followSystem) Toggles.dark = night
+    }
 
     // 纸底 + 信笺材质：横纹、帘纹、竖向柔光、上下受光、四周暗角（见 Texture.kt）
     Box(Modifier.fillMaxSize().background(T.bg).paperTexture()) {
@@ -59,6 +87,10 @@ fun DiaryApp() {
         // AnimatedContent 默认的 sizeTransform 还会在页面高度不同时给内容做缩放+裁剪，
         // 切进内容最长的「时间囊」时标题像被压了一下再弹回，和其他页手感对不上。
         // 所以这里干脆不用 AnimatedContent，高度不同的页面各占各的，互不影响。
+        //
+        // 明暗切换不再整棵树重建：所有颜色都是快照读的 getter，
+        // drawBehind 里读到的颜色一变，那一层自己就重画了。
+        // 真要重建的话，正在开着的「设置」会被一起掀掉，拨个黑夜模式人就跳回「我的」了
         Box(Modifier.fillMaxSize()) {
             // 关键：每个页面必须有自己的 key。
             // 四个页面都是同一套 DiaryScreen（同位置、同函数），Compose 会跨 tab 复用其中的

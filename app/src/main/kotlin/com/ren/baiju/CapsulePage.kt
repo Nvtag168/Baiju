@@ -50,16 +50,21 @@ fun daysSpan(from: Long, to: Long): Long = Math.max(0, (to - from) / 86400000L)
  */
 @Composable
 private fun SealBand(days: Long) {
+    // 暗色下 onDeep 从深棕变成了米白，同一套 alpha 在深底上会亮出一块明显的灰砖，
+    // 所以夜里把底和线都压掉一半，只留「这里封着」的意思。
+    // 白天也从 7.5% 压到 5.5%：墨卡换纯墨之后，这道封条再亮一档就成了灰胶带
+    val bandA = if (Toggles.dark) 0.03f else 0.055f
+    val lineA = if (Toggles.dark) 0.06f else 0.075f
     Box(
         Modifier.fillMaxWidth().height(34.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(T.onDeep.copy(0.075f))
+            .background(T.onDeep.copy(bandA))
             .drawBehind {
                 val step = 9.dp.toPx()
                 var x = -size.height
                 while (x < size.width) {
                     drawLine(
-                        color = T.onDeep.copy(alpha = 0.095f),
+                        color = T.onDeep.copy(alpha = lineA),
                         start = Offset(x, size.height),
                         end = Offset(x + size.height, 0f),
                         strokeWidth = 1.dp.toPx()
@@ -112,17 +117,16 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
     val nearest = lockedLetters.minByOrNull { it.unlockAt }
     Column(
         Modifier.fallingIn(index).fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)).background(T.deep)
-            .border(1.dp, Color(0x12FFFFFF), RoundedCornerShape(20.dp))
+            .inkCard()
             .padding(20.dp)
     ) {
-        Text("时光信件", fontSize = 12.sp, color = Color(0xFFB7AC9B), letterSpacing = 0.3.sp)
+        Text("时光信件", fontSize = 12.sp, color = T.onDeep3, letterSpacing = 0.3.sp)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text("${lockedLetters.size}", fontSize = 52.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
                 color = T.onDeep, lineHeight = 54.sp)
             Spacer(Modifier.width(6.dp))
-            Text("封未拆", fontSize = 14.sp, color = Color(0xFFC4B7A2), modifier = Modifier.padding(bottom = 8.dp))
+            Text("封未拆", fontSize = 14.sp, color = T.onDeep2, modifier = Modifier.padding(bottom = 8.dp))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -131,7 +135,7 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
                 nearest != null -> "共 ${letters.size} 封 · ${readable.size} 封已解锁可读 · 最近一封还有 ${daysLeft(nearest.unlockAt, now)} 天到期"
                 else -> "共 ${letters.size} 封 · 都已解锁可读"
             },
-            fontSize = 12.5.sp, color = Color(0xFFC4B7A2), lineHeight = 19.sp
+            fontSize = 12.5.sp, color = T.onDeep2, lineHeight = 19.sp
         )
         if (nearest != null) {
             Spacer(Modifier.height(12.dp))
@@ -282,7 +286,7 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
                 Modifier.fillMaxWidth().graphicsLayer { alpha = metaA },
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("炉里", fontSize = 11.5.sp, color = T.onDeep.copy(0.5f))
+                Text("炉里", fontSize = 11.5.sp, color = T.onDeep.copy(0.66f))
                 Text(
                     when {
                         due.isNotEmpty() -> "${due.size} 件到期，等你决定"
@@ -365,16 +369,12 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
                 // ② 还锁着：只给一条封条，正文一个字都不露
                 locked.isNotEmpty() -> {
                     val next = locked.minOf { it.unlockAt }
+                    // 说明压到一行：封条自己已经说了「几号开」，再补两行小灰字，这块墨就只剩字了
                     Column(
                         Modifier.fillMaxWidth()
                             .graphicsLayer { alpha = bodyAlpha; translationY = bodyY.dp.toPx() }
                     ) {
                         SealBand(daysLeft(next, now))
-                        Spacer(Modifier.height(13.dp))
-                        Text(
-                            "锁着的时候，里面的字看不见。", fontSize = 12.5.sp,
-                            color = T.onDeep.copy(0.45f)
-                        )
                     }
                 }
 
@@ -389,10 +389,10 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
             Text(
                 when {
                     due.isNotEmpty() -> "看完了再决定：烧掉，或者留下。"
-                    locked.isNotEmpty() -> "到期那天它会自己打开，在那之前烧不了。"
+                    locked.isNotEmpty() -> "锁着的时候看不见字，到期它自己开。"
                     else -> "到期那天它会自己回来。"
                 },
-                fontSize = 11.5.sp, color = T.onDeep.copy(0.38f),
+                fontSize = 11.5.sp, color = T.onDeep.copy(0.58f),
                 modifier = Modifier.graphicsLayer { alpha = metaA }
             )
         }
