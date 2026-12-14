@@ -329,14 +329,15 @@ fun MinePage() {
                     color = T.onDeep, lineHeight = 54.sp)
                 Spacer(Modifier.width(6.dp))
                 Text("篇", fontSize = 14.sp, color = T.onDeep2, modifier = Modifier.padding(bottom = 8.dp))
+                // 右上原来印「白 驹」三个宽字距的字，和上面的页标题「白驹 · 我的」重复，撤了。
+                // 位置让给连续天数：一个数在左、一句话在右，这一行才铺得开，不会右边空一大块
                 Spacer(Modifier.weight(1f))
-                Text("白 驹", fontSize = 15.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.onDeep.copy(0.85f), letterSpacing = 4.sp,
-                    modifier = Modifier.padding(bottom = 8.dp))
+                if (streak > 0) Text("连续 $streak 天", fontSize = 13.sp, color = T.onDeep2,
+                    modifier = Modifier.padding(bottom = 9.dp))
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                if (streak > 0) "写到今天 · 连续 $streak 天没断过" else "写到今天 · 今天还没写",
+                if (streak > 0) "写到今天，一天没断过" else "写到今天 · 今天还没写",
                 fontSize = 12.5.sp, color = T.onDeep2
             )
             Spacer(Modifier.height(14.dp))
@@ -358,7 +359,7 @@ fun MinePage() {
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
 
         var wallYear by rememberSaveable { mutableStateOf(false) }
         // 全年视图里点开的那一枚月印。0 = 还是十二枚总览
@@ -379,7 +380,7 @@ fun MinePage() {
         }
         if (Toggles.inkTrace) {
             InkTrace(repo, version, yearNow, index = 1, onVersion = { version++ })
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         // 字墙：默认当月，点右上角切全年
@@ -391,7 +392,8 @@ fun MinePage() {
                         wallYear -> "月印"
                         else -> "日印"
                     },
-                    fontSize = 17.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold, color = T.ink)
+                    fontSize = 16.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold, color = T.ink,
+                    letterSpacing = 0.4.sp)
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.clip(RoundedCornerShape(999.dp))
                     .background(if (wallYear) T.brand else T.tint)
@@ -428,24 +430,14 @@ fun MinePage() {
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth()) {
-                listOf("$streak" to "连续天数", "$count" to "累计日记", "${letters.size}" to "时光信件").forEach { (v, l) ->
-                    Column(Modifier.weight(1f)) {
-                        Text(v, fontSize = 30.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                            color = T.ink, lineHeight = 34.sp)
-                        Text(l, fontSize = 11.sp, color = T.sub)
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
+            // 连续 / 累计 / 信件 三个数撤了：篇数和连续天数墨卡上已经有了，
+            // 同一页把同一个数说两遍，读者会以为说的是两件事
             Text("烦恼 ${burns.size} 件 · 记忆盲盒 ${entries.size} 篇可抽 · 信件 ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读",
                 fontSize = Type.tiny, color = T.sub)
         }
         Spacer(Modifier.height(14.dp))
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("想调设置、看更新日志，点右上角的齿轮", fontSize = Type.tiny, color = T.sub)
-        }
+        // 卡外不放字：设置入口已经在页眉右上那颗齿轮上，这里再说一遍只是多一行页尾的空话
         Spacer(Modifier.height(40.dp))
     }
 
@@ -888,14 +880,15 @@ private fun InkTrace(repo: Repo, version: Int, year: Int, index: Int = 0, onVers
     }
     Box(Modifier.fallingIn(index).fillMaxWidth()) {
         Column(
-            // 用回墨卡：字是墨落在深色底上的，和纸面上的墨卡同一套。
-            // 和 hero 区分靠内边距与字号，不靠换材质 —— 一页两张深卡，读起来是连贯的，不是叠了两层
-            Modifier.fillMaxWidth().inkCard().padding(20.dp)
+            // 这一页只留一张墨卡（上面那个「12 篇」）。墨痕原来是第二张深卡，
+            // 两张深卡上下叠，整页压得发黑，还得靠翻页才见得到字墙。
+            // 改成纸卡：字是墨，落在米纸上才叫「痕」；一页两墙，墨墙在上、朱墙在下
+            Modifier.fillMaxWidth().paperCard().padding(20.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("墨痕", fontSize = 17.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.onDeep, letterSpacing = 1.sp)
+                Text("墨痕", fontSize = 16.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.ink, letterSpacing = 0.4.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 编辑入口只在「有字可擦」且设置里开着的时候给，空墙上不给一个点了没用的按钮
                     if (Toggles.inkEdit && n > 0) {
@@ -907,17 +900,17 @@ private fun InkTrace(repo: Repo, version: Int, year: Int, index: Int = 0, onVers
                             },
                             fontSize = Type.tiny,
                             fontWeight = if (editing) FontWeight.Bold else FontWeight.Normal,
-                            color = if (editing) T.onDeep else T.onDeep3.copy(0.92f)
+                            color = if (editing) T.brand else T.sub
                         )
                         Spacer(Modifier.width(14.dp))
                     }
-                    Text("$n 字", fontSize = Type.tiny, color = T.onDeep3)
+                    Text("$n 字", fontSize = Type.tiny, color = T.sub)
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             if (n == 0) {
                 Text("今天还没落字。写下一句，这里就有第一痕。",
-                    fontSize = Type.tiny, color = T.onDeep3)
+                    fontSize = Type.tiny, color = T.sub)
             } else {
                 Column(
                     // 字少的时候别让它们摊满整张纸：三痕字拉成三等分，看着像三个孤零零的标记，不像一墙
@@ -944,7 +937,7 @@ private fun InkTrace(repo: Repo, version: Int, year: Int, index: Int = 0, onVers
                                     Text(
                                         c, fontSize = sz.sp, fontFamily = T.serif,
                                         fontWeight = FontWeight.Bold,
-                                        color = T.onDeep.copy(if (editing) 0.6f else 0.9f)
+                                        color = T.ink.copy(if (editing) 0.45f else 0.82f)
                                     )
                                 }
                             }
@@ -954,11 +947,11 @@ private fun InkTrace(repo: Repo, version: Int, year: Int, index: Int = 0, onVers
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 if (editing) "点一个字就抹掉它。当天的日记不动。"
                 else "一天一个字，慢慢攒成一墙。",
-                fontSize = Type.tiny, color = T.onDeep3.copy(0.85f)
+                fontSize = Type.tiny, color = T.sub.copy(0.9f)
             )
         }
 

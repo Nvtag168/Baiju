@@ -51,7 +51,7 @@ private val GRAIN_PAINT: android.graphics.Paint by lazy {
             android.graphics.Shader.TileMode.REPEAT,
             android.graphics.Shader.TileMode.REPEAT
         )
-        alpha = 140
+        alpha = 70
     }
 }
 
@@ -81,7 +81,7 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
     // ④ 顶部受光：radial-gradient(130% 80% at 50% -10%, rgba(255,251,240,.55), transparent 55%)
     drawRect(
         Brush.radialGradient(
-            colors = listOf(if (dk) Color(0x14FFF3DD) else Color(0x8CFFFBF0), Color.Transparent),
+            colors = listOf(if (dk) Color(0x0AFFF3DD) else Color(0x46FFFBF0), Color.Transparent),
             center = Offset(w * .5f, -h * .10f),
             radius = w * 1.3f
         )
@@ -90,7 +90,7 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
     // 底部沉影：radial-gradient(150% 100% at 50% 118%, rgba(154,116,64,.09), transparent 62%)
     drawRect(
         Brush.radialGradient(
-            colors = listOf(if (dk) Color(0x0C000000) else Color(0x179A7440), Color.Transparent),
+            colors = listOf(if (dk) Color(0x06000000) else Color(0x0C9A7440), Color.Transparent),
             center = Offset(w * .5f, h * 1.18f),
             radius = w * 1.5f
         )
@@ -100,8 +100,8 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
     // 屏上只有 1 个物理像素宽，.03 会被抗锯齿吃掉一半，这里提到 .047（0x0C）才和原型一个分量
     val rowGap = 6.dp.toPx()
     val lw = 1.dp.toPx()
-    val rowCol = if (dk) Color(0x0AEDE3D2) else Color(0x14927448)
-    val colCol = if (dk) Color(0x06EDE3D2) else Color(0x10927448)
+    val rowCol = Color.Transparent   // 试验：横格线整层关掉，看"旧"是不是它给的
+    val colCol = Color.Transparent   // 试验：竖链纹同关
     var y = rowGap
     while (y < h) {
         drawLine(rowCol, Offset(0f, y), Offset(w, y), lw)
@@ -121,7 +121,7 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
         Brush.horizontalGradient(
             0.00f to Color.Transparent,
             0.16f to Color.Transparent,
-            0.42f to Color(if (dk) 0x14FFFCF4 else 0x57FFFCF4),
+            0.42f to Color(if (dk) 0x0AFFFCF4 else 0x2CFFFCF4),
             0.74f to Color.Transparent,
             1.00f to Color.Transparent
         )
@@ -132,7 +132,7 @@ fun Modifier.paperTexture(): Modifier = drawBehind {
     // 暗底不画：底色本来就暗，再压一圈就成了四周发黑的隧道
     if (!dk) {
         val edge = 36.dp.toPx()
-        val shade = Color(0x1A8C693C)
+        val shade = Color(0x0D8C693C)
         drawRect(Brush.verticalGradient(listOf(shade, Color.Transparent), 0f, edge))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, shade), h - edge, h))
         drawRect(Brush.horizontalGradient(listOf(shade, Color.Transparent), 0f, edge))
@@ -177,6 +177,21 @@ fun Modifier.inkCard(shape: RoundedCornerShape = RoundedCornerShape(20.dp)): Mod
         )
     }
     .border(1.dp, T.deepLine, shape)
+
+/**
+ * 连体卡：一张卡里两个分区（上半墨、下半纸），中间不裂缝。
+ *
+ * 以前「摘要 + 明细」是两张卡上下摞着，中间 14dp 的缝会把一件事拆成两件。
+ * 合到一张卡里只看一眼就知道「上面是结论，下面是条目」—— 攻玉那边就是这么用的。
+ */
+fun Modifier.splitCard(): Modifier = this
+    .shadow(
+        9.dp, RoundedCornerShape(T.rCard), clip = false,
+        ambientColor = Color(0xFF3A2C1A).copy(alpha = .16f),
+        spotColor = Color(0xFF3A2C1A).copy(alpha = .26f)
+    )
+    .clip(RoundedCornerShape(T.rCard))
+    .border(1.dp, T.hair, RoundedCornerShape(T.rCard))
 
 fun Modifier.xuanPaper(bg: Color = Color(0xFFFBF3E1)): Modifier = this
     .shadow(
@@ -266,11 +281,14 @@ private val XUAN_GRAIN: android.graphics.Paint by lazy {
  * 换成 Compose 就是三件事：贴在纸上的软影、顶端一线高光、1px 纸边。
  * 卡片底用半透明的 T.surface，底下的纸纹能透上来一点，卡和纸才是同一种料。
  */
-fun Modifier.paperCard(bg: Color = T.surface): Modifier = this
-    .shadow(
-        7.dp, RoundedCornerShape(T.rCard), clip = false,
-        ambientColor = Color(0xFF3A2C1A).copy(alpha = .16f),
-        spotColor = Color(0xFF3A2C1A).copy(alpha = .26f)
+fun Modifier.paperCard(bg: Color = T.surface, shadow: Boolean = true): Modifier = this
+    .then(
+        // 同一屏里两张卡都带影，两张就都"立"起来了，焦点会被摊平。需要降级的那张传 shadow = false
+        if (shadow) Modifier.shadow(
+            7.dp, RoundedCornerShape(T.rCard), clip = false,
+            ambientColor = Color(0xFF3A2C1A).copy(alpha = .16f),
+            spotColor = Color(0xFF3A2C1A).copy(alpha = .26f)
+        ) else Modifier
     )
     .clip(RoundedCornerShape(T.rCard))
     .background(bg)

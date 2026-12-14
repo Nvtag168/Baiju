@@ -64,9 +64,9 @@ fun DiaryScreen(content: @Composable ColumnScope.() -> Unit) {
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
+                .padding(horizontal = 18.dp)
         ) {
-            Spacer(Modifier.statusBarsPadding().height(26.dp))
+            Spacer(Modifier.statusBarsPadding().height(22.dp))
             content()
             Spacer(Modifier.height(100.dp))
         }
@@ -134,7 +134,7 @@ fun GhostBtn(text: String, onClick: () -> Unit) {
 /** 原型页眉：27sp 宋体标题 + 12.5sp 副题（.ptitle/.psub），右侧可放齿轮等 */
 @Composable
 fun PageHead(title: String, sub: String = "", index: Int = 0, trailing: @Composable () -> Unit = {}) {
-    Row(Modifier.fallingIn(index).fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fallingIn(index).fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif,
                 color = T.ink, letterSpacing = 1.3.sp, lineHeight = 32.sp)
@@ -147,15 +147,96 @@ fun PageHead(title: String, sub: String = "", index: Int = 0, trailing: @Composa
     }
 }
 
-/** 原型区块标题：主色圆点 + 17sp 宋体 + 右侧小字 */
+/** 原型区块标题：主色圆点 + 16sp 宋体 + 右侧小字 */
 @Composable
 fun BlockTitle(title: String, right: String = "") {
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.brand))
         Spacer(Modifier.width(9.dp))
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif,
+            color = T.ink, letterSpacing = 0.4.sp)
         Spacer(Modifier.weight(1f))
         if (right.isNotEmpty()) Text(right, fontSize = 11.5.sp, color = T.sub)
+    }
+}
+
+/**
+ * 一级卡：一行看完，点一下才展开。
+ *
+ * 一页里放四五个「标题 + 一整张卡」，页长由功能个数决定，主功能就被挤到第二屏去了。
+ * 一级卡只留标题 + 一句摘要，高度固定在 70 上下；明细进二级页。
+ * 整页功能少于 3 个的时候别用这个 —— 只有一件事还折一层，等于多点一次。
+ */
+@Composable
+fun RowCard(title: String, summary: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().paperCard().pressClickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif,
+                color = T.ink, letterSpacing = 0.4.sp)
+            if (summary.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(summary, fontSize = 11.5.sp, color = T.sub, lineHeight = 16.sp, maxLines = 1)
+            }
+        }
+        Text("›", fontSize = 20.sp, color = T.sub.copy(0.65f), modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+/**
+ * 一张卡装几条一级入口。
+ *
+ * 三个功能各占一张卡、各带一道影，会像三件漂浮的物件，页尾还留一大块空。
+ * 装进同一张卡、中间用发丝线断开，读起来才是「这一页还剩下这三件事」。
+ */
+@Composable
+fun GroupCard(index: Int = 0, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fallingIn(index).fillMaxWidth().paperCard()) { content() }
+}
+
+/** GroupCard 里的一行：名字 + 一句摘要 + 箭头 */
+@Composable
+fun RowCardRow(title: String, summary: String, last: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().pressClickable(onClick = onClick)
+            // 一行撑到 16dp：三行合进一张卡之后，行太薄，整张卡缩在页面上半截，底下空一大片
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif,
+                color = T.ink, letterSpacing = 0.4.sp)
+            if (summary.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(summary, fontSize = 12.sp, color = T.sub, lineHeight = 17.sp, maxLines = 1)
+            }
+        }
+        Text("›", fontSize = 20.sp, color = T.sub.copy(0.65f), modifier = Modifier.padding(start = 10.dp))
+    }
+    if (!last) {
+        Box(Modifier.fillMaxWidth().padding(start = 18.dp).height(1.dp).background(T.hair))
+    }
+}
+
+/** 二级页外壳：一条返回 + 页标题，内容照常铺（一级卡点进来就落在这） */
+@Composable
+fun SubPage(title: String, sub: String = "", back: String = "返回", onBack: () -> Unit,
+            content: @Composable ColumnScope.() -> Unit) {
+    BackHandler { onBack() }
+    DiaryScreen {
+        Text(
+            "‹ $back", fontSize = Type.body, color = T.brandTx,
+            modifier = Modifier
+                .clickable(interactionSource = null, indication = null) { onBack() }
+                .padding(vertical = 6.dp, horizontal = 2.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        PageHead(title, sub)
+        content()
+        Spacer(Modifier.height(112.dp))
     }
 }
 

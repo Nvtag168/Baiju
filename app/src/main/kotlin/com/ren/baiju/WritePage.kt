@@ -72,116 +72,103 @@ fun WritePage() {
         ) {
             Text(
                 cnDateLabel(todayKey),
-                fontSize = 14.sp, fontFamily = T.serif, letterSpacing = 3.sp, color = T.ink
+                fontSize = 13.sp, fontFamily = T.serif, letterSpacing = 3.sp, color = T.sub
             )
             Spacer(Modifier.weight(1f))
-            Text("共记 $shownDays 篇", fontSize = 11.5.sp, color = T.sub)
         }
 
         // ② 墨卡：时刻轨 + 今日一字 + 白驹朱印（原型 .hero.ink，底 #2C2721）
         if (Toggles.oneChar) {
             OneCharInkCard(repo = repo, dateKey = todayKey, index = 1)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        // ③ 纸卡：日记正文（h3 带 7dp 红点 + 元信息 + 标题 + 正文）
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(T.brand))
-            Spacer(Modifier.width(9.dp))
-            Text("日记正文", fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-            Spacer(Modifier.width(9.dp))
-            val todayN = repo.entriesOfDay(todayKey).size
-            Text(if (todayN > 1) "今日 $todayN 则" else "今日一则", fontSize = 11.5.sp, color = T.sub)
-        }
+        // ③ 纸卡：日记正文。卡与卡之间不再夹标题行 —— 卡里的「已自动保存 / 字数」已经说清这是什么
         DiaryEditor(
             repo = repo, dateKey = todayKey, index = 4,
             editingId = editingId,
             session = session,
             // 只刷列表，不改 editingId —— 一改就会把编辑器整块重建，光标丢
-            onSaved = { version++ }
+            onSaved = { version++ },
+            onAddAnother = if (canAddMore) ({ editingId = null; session++ }) else null
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // ④ 通栏砖红按钮：原型那颗 .btn（48dp 高、圆角 14、字距 .04em）
-        if (canAddMore) {
-            Box(
-                Modifier.fillMaxWidth().height(48.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(T.brand)
-                    .clickable { editingId = null; session++ },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "再写一条", fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
-                    color = Color.White, letterSpacing = 0.6.sp
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-        } else {
-            Spacer(Modifier.height(14.dp))
-        }
-
-        // 往回翻（真实历史）：默认只露最近四篇，更早的收进一行「还有 N 篇」
+        // 往回翻：整段装进一张白卡，卡内第一行就是它的名字。
+        // 以前列表是裸铺在纸底上的，跟上面那张正文卡分不开，看起来像卡下面拖了一串行
         val folded = Toggles.foldHistory && !historyOpen
-        Row(
-            Modifier.fillMaxWidth()
-                .clickable(
-                    interactionSource = null, indication = null
-                ) { if (Toggles.foldHistory) historyOpen = !historyOpen },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("往回翻", fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink)
-            Spacer(Modifier.weight(1f))
-            if (Toggles.foldHistory) {
-                Text(if (historyOpen) "收起" else "共 $days 篇", fontSize = Type.tiny, color = T.sub)
-                Text(if (historyOpen) " ⌃" else " ⌄", fontSize = Type.tiny, color = T.sub)
+        Column(Modifier.fillMaxWidth().paperCard()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 卡内功能名跟别的卡同一个规格：16sp 宋体加粗，不再是 11.5sp 的灰标签。
+                // 一页只有一个页面标题，卡里的名字得立得住，才认得出这是哪一块
+                Text("往回翻", fontSize = 16.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.ink, letterSpacing = 0.4.sp)
+                Spacer(Modifier.weight(1f))
+                Text("共 $days 篇", fontSize = Type.tiny, color = T.sub.copy(0.8f))
+            }
+            if (recent.isEmpty()) {
+                Text(
+                    "还没有写过。上面写第一篇吧。",
+                    fontSize = Type.bodyS, color = T.sub,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp)
+                )
             } else {
-                Text("$days 篇", fontSize = Type.tiny, color = T.sub)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        if (recent.isEmpty()) {
-            Text("还没有写过。上面写第一篇吧。", fontSize = Type.bodyS, color = T.sub, modifier = Modifier.padding(vertical = 12.dp))
-        } else {
-            val shown = if (folded) recent.take(4) else recent
-            shown.forEach { e ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { openEntry = e }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        dateLabel(e.dateKey),
-                        fontSize = Type.tiny,
-                        color = T.sub,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.width(60.dp)
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(e.title.ifEmpty { firstLine(e.body) }, fontSize = Type.body, color = T.ink, maxLines = 1)
-                        Spacer(Modifier.height(3.dp))
-                        Text("${e.body.length} 字 · ${writtenLabel(e.updatedAt)}", fontSize = Type.tiny, color = T.sub.copy(0.8f))
+                val shown = if (folded) recent.take(3) else recent
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+                    shown.forEach { e ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { openEntry = e }
+                                .padding(vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                dateLabel(e.dateKey),
+                                fontSize = Type.tiny,
+                                color = T.sub,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.width(60.dp)
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(e.title.ifEmpty { firstLine(e.body) }, fontSize = Type.body, color = T.ink, maxLines = 1)
+                                Spacer(Modifier.height(3.dp))
+                                Text("${e.body.length} 字 · ${writtenLabel(e.updatedAt)}", fontSize = Type.tiny, color = T.sub.copy(0.8f))
+                            }
+                            Text("›", fontSize = 18.sp, color = T.sub.copy(0.5f))
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
                     }
-                    Text("›", fontSize = 18.sp, color = T.sub.copy(0.5f))
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
-            }
-            if (folded && recent.size > 4) {
-                // 折叠行做成列表里的一行：左边说还有几篇，右边给「展开」。
-                // 只把「展开」推到右边，会孤零零挂在空白里，像页尾的收尾语
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clickable(interactionSource = null, indication = null) { historyOpen = true }
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("还有 ${recent.size - 4} 篇", fontSize = Type.bodyS, color = T.sub)
-                    Spacer(Modifier.weight(1f))
-                    Text("展开", fontSize = Type.tiny, color = T.sub)
-                    Text(" ⌄", fontSize = Type.tiny, color = T.sub)
+                if (folded && recent.size > 3) {
+                    // 折叠行做成列表里的一行：左边说还有几篇，右边给「展开」。
+                    // 只把「展开」推到右边，会孤零零挂在空白里，像页尾的收尾语
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(interactionSource = null, indication = null) { historyOpen = true }
+                            .padding(horizontal = 18.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("还有 ${recent.size - 3} 篇", fontSize = Type.bodyS, color = T.sub)
+                        Spacer(Modifier.weight(1f))
+                        Text("展开", fontSize = Type.tiny, color = T.sub)
+                        Text(" ⌄", fontSize = Type.tiny, color = T.sub)
+                    }
+                } else if (!folded && Toggles.foldHistory) {
+                    // 标题行撤掉之后，展开/收起就只剩列表头尾这两行，两种状态都得给得回来
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(interactionSource = null, indication = null) { historyOpen = false }
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("都在这里了", fontSize = Type.tiny, color = T.sub)
+                        Spacer(Modifier.weight(1f))
+                        Text("收起", fontSize = Type.tiny, color = T.sub)
+                        Text(" ⌃", fontSize = Type.tiny, color = T.sub)
+                    }
                 }
             }
         }
@@ -303,7 +290,9 @@ private fun PillButton(text: String, filled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DiaryEditor(
     repo: Repo, dateKey: String, onSaved: (String?) -> Unit, index: Int = 0,
-    editingId: String? = null, session: Int = 0
+    editingId: String? = null, session: Int = 0,
+    // 传了就在卡里长一条「再写一条」：按钮属于这张卡，不该浮在两张卡中间当第三个物件
+    onAddAnother: (() -> Unit)? = null
 ) {
     // 重置键是 session，不是 editingId。
     // 以前拿 editingId 当 key：第一次存下会把 id 回写，key 一变整块编辑器被重建，
@@ -383,7 +372,7 @@ private fun DiaryEditor(
     }
 
     Column(
-        Modifier.fallingIn(index).fillMaxWidth().paperCard().padding(20.dp)
+        Modifier.fallingIn(index).fillMaxWidth().paperCard(shadow = false).padding(24.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val dirty = title.text != baseline.first || body.text != baseline.second
@@ -396,7 +385,9 @@ private fun DiaryEditor(
                     ) { persist(force = true) }
                 )
             } else {
-                Text(status, fontSize = Type.tiny, color = T.brandTx)
+                // 状态行是标签不是内容：以前用砖红，跟卡里那行「＋ 再写一条」抢同一个色位，
+                // 一进页面眼睛先落到「已自动保存」上。改成灰的，红只留给真正能点的动作
+                Text(status, fontSize = Type.tiny, color = T.sub.copy(0.9f))
             }
             if (written > 0) {
                 Spacer(Modifier.width(8.dp))
@@ -414,7 +405,7 @@ private fun DiaryEditor(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink, lineHeight = 30.sp),
+            textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink, lineHeight = 29.sp),
             cursorBrush = SolidColor(T.brand),
             decorationBox = { inner ->
                 if (title.text.isEmpty()) Text("给今天起个标题", fontSize = 22.sp, fontFamily = T.serif, color = T.sub.copy(0.5f))
@@ -430,13 +421,26 @@ private fun DiaryEditor(
                 body = it
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 92.dp),
-            textStyle = TextStyle(fontSize = Type.bodyS, color = T.ink2, lineHeight = Toggles.bodyText * 1.6f),
+            textStyle = TextStyle(fontSize = Type.bodyS, color = T.ink2, lineHeight = Toggles.bodyText * 1.72f),
             cursorBrush = SolidColor(T.brand),
             decorationBox = { inner ->
                 if (body.text.isEmpty()) Text("今天发生了什么……写下来会自动存好。", fontSize = Type.bodyS, color = T.sub.copy(0.5f))
                 inner()
             }
         )
+        if (onAddAnother != null) {
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().pressClickable(onClick = onAddAnother).padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("＋ 再写一条", fontSize = Type.body, color = T.brandTx, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+                Text("同一天可以写多篇", fontSize = Type.tiny, color = T.sub.copy(0.8f))
+            }
+        }
     }
 }
 
@@ -558,15 +562,16 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
     Column(
         Modifier.fallingIn(index).fillMaxWidth()
             .inkCard()
-            .padding(horizontal = 20.dp, vertical = 18.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
         // 顶上那排时刻刻度去掉了：黄点在墨底上跳，看着像没对齐的进度条，跟「今天落一个字」没关系
         Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.height(116.dp), contentAlignment = Alignment.CenterStart) {
+            // 这块墨是页面的题头，不是主角：压成一条横带，日记正文才是这一屏最大的东西
+            Box(Modifier.height(58.dp), contentAlignment = Alignment.CenterStart) {
                 if (ch.isNotEmpty()) {
-                    // 一张卡里只留一个字，所以字要够大：96sp 撑住这块墨，不用别的装饰
-                    Text(ch, fontSize = 96.sp, fontFamily = T.calli,
-                        color = T.onDeep, lineHeight = 96.sp,
+                    // 一张卡里只留一个字，所以字要够大：52sp 撑住这条题头，不用别的装饰
+                    Text(ch, fontSize = 52.sp, fontFamily = T.calli,
+                        color = T.onDeep, lineHeight = 52.sp,
                         modifier = Modifier.clickable { chDraft = ""; writing = true })
                 } else {
                     Column {
@@ -580,7 +585,7 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            SealName("白驹", Modifier.padding(top = 14.dp))
+            SealName("白驹", Modifier.padding(top = 2.dp))
         }
         // 标签和理由并成一行：以前「今日一字」和理由两行小灰字，同一张卡里两行同构，谁也记不住
         if (ch.isNotEmpty()) {
@@ -598,24 +603,28 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        // 一枚实心红 + 两枚米白线框：这块墨上只该有一个「按下去会出血」的钮
+        Spacer(Modifier.height(10.dp))
+        // 三颗按钮收成一行小字：这块是页面的题头，不是操作面板 —— 一屏该占面积的是那篇日记
         Row(verticalAlignment = Alignment.CenterVertically) {
-            InkSmallBtn("自己写", filled = true) { chDraft = ""; writing = true }
-            Spacer(Modifier.width(8.dp))
-            InkSmallBtn(if (ch.isEmpty()) "随一个" else "换一个字", filled = false,
-                enabled = Toggles.charPool && pool.isNotEmpty()) {
-                // 同一天按日期取，不会点一下换一个；第二天自己变
-                val seed = kotlin.math.abs(dateKey.hashCode())
-                val pick = pool[seed % pool.size]
-                val next = if (pick == ch) pool[(seed + 1) % pool.size] else pick
-                saveChar(next)
-            }
-            Spacer(Modifier.width(8.dp))
-            InkSmallBtn("写一句理由", filled = false, enabled = ch.isNotEmpty()) {
-                draft = oc?.reason.orEmpty()
-                editing = true
-            }
+            Text("自己写", fontSize = 11.sp, color = T.onDeep3,
+                modifier = Modifier.clickable { chDraft = ""; writing = true })
+            Text(" · ", fontSize = 11.sp, color = T.onDeep3)
+            Text(if (ch.isEmpty()) "随一个" else "换一个字", fontSize = 11.sp,
+                color = if (Toggles.charPool && pool.isNotEmpty()) T.onDeep3 else T.onDeep3.copy(0.5f),
+                modifier = Modifier.clickable(enabled = Toggles.charPool && pool.isNotEmpty()) {
+                    // 同一天按日期取，不会点一下换一个；第二天自己变
+                    val seed = kotlin.math.abs(dateKey.hashCode())
+                    val pick = pool[seed % pool.size]
+                    val next = if (pick == ch) pool[(seed + 1) % pool.size] else pick
+                    saveChar(next)
+                })
+            Text(" · ", fontSize = 11.sp, color = T.onDeep3)
+            Text("写一句理由", fontSize = 11.sp,
+                color = if (ch.isNotEmpty()) T.onDeep3 else T.onDeep3.copy(0.5f),
+                modifier = Modifier.clickable(enabled = ch.isNotEmpty()) {
+                    draft = oc?.reason.orEmpty()
+                    editing = true
+                })
         }
         if (note.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))

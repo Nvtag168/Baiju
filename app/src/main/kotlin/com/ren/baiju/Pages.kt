@@ -28,9 +28,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.TextUnit
@@ -56,7 +59,7 @@ fun LettersPage() {
     DiaryScreen {
         PageHead("信件", "写给未来的，也替过去保管。", index = 0)
         LettersSection(repo, System.currentTimeMillis(), 1)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
         BlindBoxSection(repo, index = 2) { opened = it }
         Spacer(Modifier.height(40.dp))
     }
@@ -71,7 +74,7 @@ private fun BlindBoxSection(repo: Repo, index: Int = 0, onOpen: (DiaryEntry) -> 
     val scope = rememberCoroutineScope()
     val ease = CubicBezierEasing(0.2f, 0.8f, 0.25f, 1f)
 
-    BlockTitle("记忆盲盒", "${entries.size} 篇")
+    // 卡外不再挂「记忆盲盒」标题，名字写进卡里那行提示
     Column(
         Modifier.fallingIn(index).fillMaxWidth().paperCard()
             .animateContentSize(tween(durationMillis = 340, easing = ease))
@@ -79,7 +82,7 @@ private fun BlindBoxSection(repo: Repo, index: Int = 0, onOpen: (DiaryEntry) -> 
     ) {
         if (pick == null) {
             Column(
-                Modifier.fillMaxWidth().height(120.dp)
+                Modifier.fillMaxWidth().height(86.dp)
                     .clickable {
                         if (entries.isNotEmpty()) scope.launch {
                             pickAnim.snapTo(0f)
@@ -90,10 +93,10 @@ private fun BlindBoxSection(repo: Repo, index: Int = 0, onOpen: (DiaryEntry) -> 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("?", fontSize = 44.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.brand.copy(0.55f), lineHeight = 46.sp)
-                Spacer(Modifier.height(8.dp))
-                Text(if (entries.isEmpty()) "还没有日记可抽" else "点一下，抽一条过去",
+                Text("?", fontSize = 30.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.brand.copy(0.55f), lineHeight = 32.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(if (entries.isEmpty()) "还没有日记可抽" else "记忆盲盒 · 点一下，抽一条过去",
                     fontSize = 11.5.sp, color = T.sub)
             }
         } else {
@@ -109,7 +112,7 @@ private fun BlindBoxSection(repo: Repo, index: Int = 0, onOpen: (DiaryEntry) -> 
                     Text("刚抽到 · ${dateLabel(pick!!.dateKey)}", fontSize = 11.sp, color = T.sub)
                     Text("记忆盲盒", fontSize = 11.sp, color = T.brand)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(pick!!.title.ifEmpty { firstLine(pick!!.body) }, fontSize = 20.sp,
                     fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink, lineHeight = 27.sp)
                 Spacer(Modifier.height(8.dp))
@@ -139,6 +142,7 @@ fun ReviewPage() {
     val entries = remember(version) { repo.entries(500) }
     var opened by remember { mutableStateOf<DiaryEntry?>(null) }
     var memoryPlace by rememberSaveable { mutableStateOf<String?>(null) }
+    var sub by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (opened != null) {
         DiaryDetailView(entry = opened!!, repo = repo, onBack = { opened = null })
@@ -150,57 +154,91 @@ fun ReviewPage() {
         return
     }
 
+    val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
+    val sameDay = entries.filter { it.dateKey.substring(5) == today && it.dateKey != repo.todayKey() }
+    val flags = remember(version) { repo.flags() }
+    val photoCount = remember(version) { repo.memories().size }
+
+    // 三个附属功能收成一级卡：点进来才是完整内容
+    when (sub) {
+        "temp" -> SubPage("回忆温度计", "往年今日写下了什么", back = "回望", onBack = { sub = null }) {
+            ThermoSection(sameDay) { opened = it }
+        }
+        "flags" -> FlagsSubPage(repo) { sub = null; version++ }
+        "memory" -> SubPage("记忆浮现", "同一个地方，不同的日子", back = "回望", onBack = { sub = null }) {
+            MemorySection(repo = repo, refreshKey = version, onChanged = { version++ },
+                onOpenGroup = { memoryPlace = it })
+        }
+    }
+    if (sub != null) return
+
     DiaryScreen {
         PageHead("回望", "往年今日，和那些烧掉的、立过的。", index = 0)
 
         // 烦恼焚化炉排在最前：攒着不说的事比「往年今日」更压人，先给个出口
         if (Toggles.burn) {
             BurnSection(repo, System.currentTimeMillis(), 1)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
-        // 回忆温度计 · 往年今日（原型纸 hero）
-        val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
-        val sameDay = entries.filter { it.dateKey.substring(5) == today && it.dateKey != repo.todayKey() }
-        BlockTitle("回忆温度计", "往年今日")
-        Column(Modifier.fallingIn(1).fillMaxWidth().paperCard().padding(18.dp)) {
-            if (sameDay.isEmpty()) {
-                Text("往年今天还没有记录。攒着，明年今日再来看。",
-                    fontSize = Type.bodyS, color = T.sub, lineHeight = 21.sp)
-            } else {
-                sameDay.forEachIndexed { i, e ->
-                    Column(Modifier.fillMaxWidth().clickable { opened = e }.padding(vertical = 4.dp)) {
-                        Text(e.title.ifEmpty { firstLine(e.body) }, fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink, lineHeight = 26.sp)
-                        Spacer(Modifier.height(4.dp))
-                        Text("${dateLabel(e.dateKey)} · ${e.body.length} 字", fontSize = Type.tiny, color = T.sub)
-                        if (e.body.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(e.body, fontSize = Type.bodyS, color = T.ink2, lineHeight = 21.sp, maxLines = 3)
-                        }
-                    }
-                    if (i < sameDay.size - 1) {
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-            }
+        // 下面三块原来各占一张卡，回望页要滚两屏才见底。改成一级卡：一行说清有什么，点进去看
+        // 打脸日历不折了 —— 这一页本来就空，把它直接摆出来，页面上才有第二件实事
+        FlagsOnPage(flags, index = 2,
+            onToggle = { f ->
+                repo.toggleFlag(f.id, if (f.done == 1) 0 else 1)
+                version++
+            },
+            onAdd = { t, d ->
+                repo.addFlag(t, d)
+                version++
+            },
+            onOpen = { sub = "flags" })
+        Spacer(Modifier.height(16.dp))
+
+        // 剩下两件装进同一张卡：三张独立卡各自带影，会飘在纸上下不来，页尾还留一大块空
+        GroupCard(index = 3) {
+            RowCardRow(
+                "回忆温度计",
+                if (sameDay.isEmpty()) "往年今天还没有记录" else "往年今日 ${sameDay.size} 条 · 点开看"
+            ) { sub = "temp" }
+            RowCardRow(
+                "记忆浮现",
+                if (photoCount == 0) "同一个地方的照片还没攒起来" else "同一个地方 · $photoCount 张照片",
+                last = true
+            ) { sub = "memory" }
         }
-        Spacer(Modifier.height(22.dp))
 
-        FlagsSection(repo, 3)
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("记忆浮现", "同一个地方")
-        MemorySection(
-            repo = repo,
-            refreshKey = version,
-            onChanged = { version++ },
-            onOpenGroup = { memoryPlace = it }
-        )
         // 底栏是浮在内容上的，末段留够高度，否则按钮被它压住
         Spacer(Modifier.height(112.dp))
+    }
+}
+
+/** 回忆温度计的内容体：往年同一天写过的几篇（二级页里展开） */
+@Composable
+private fun ThermoSection(sameDay: List<DiaryEntry>, onOpen: (DiaryEntry) -> Unit) {
+    Column(Modifier.fillMaxWidth().paperCard().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        if (sameDay.isEmpty()) {
+            Column(Modifier.padding(vertical = 14.dp)) {
+                Text("往年今天还没有记录。", fontSize = 16.sp, fontFamily = T.serif,
+                    fontWeight = FontWeight.Bold, color = T.ink)
+                Spacer(Modifier.height(6.dp))
+                Text("攒着，明年今日再来看。", fontSize = Type.bodyS, color = T.sub, lineHeight = 21.sp)
+            }
+        } else {
+            sameDay.forEachIndexed { i, e ->
+                Column(Modifier.fillMaxWidth().pressClickable { onOpen(e) }.padding(vertical = 12.dp)) {
+                    Text(e.title.ifEmpty { firstLine(e.body) }, fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = T.serif, color = T.ink, lineHeight = 26.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("${dateLabel(e.dateKey)} · ${e.body.length} 字", fontSize = Type.tiny, color = T.sub)
+                    if (e.body.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(e.body, fontSize = Type.bodyS, color = T.ink2, lineHeight = 21.sp, maxLines = 3)
+                    }
+                }
+                if (i < sameDay.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+            }
+        }
     }
 }
 
@@ -213,6 +251,7 @@ fun YearPage() {
     var opened by remember { mutableStateOf<DiaryEntry?>(null) }
     var monthPick by rememberSaveable { mutableStateOf<Int?>(java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1) }
     var monthsOpen by rememberSaveable { mutableStateOf(false) }
+    var sub by rememberSaveable { mutableStateOf<String?>(null) }
     if (opened != null) {
         DiaryDetailView(entry = opened!!, repo = repo, onBack = { opened = null })
         return
@@ -257,6 +296,14 @@ fun YearPage() {
     // ③ 最长的一次停笔：相邻两个书写日之间最大的间隔
     val gap = remember(thisYear) { longestGap(thisYear.map { it.dateKey }.distinct().sorted()) }
     val flags = remember(entries) { repo.flags() }
+
+    // 年底结算收成一张一级卡，点进来才是那本账
+    if (sub == "flags") {
+        SubPage("年底结算", "立过的事，到期的账", back = "年谱", onBack = { sub = null }) {
+            SettlementCard(flags, index = 0)
+        }
+        return
+    }
     // 墙槽只在进场那一下露出来，砖一块块从槽里翻出后隐掉，静止时看不出墙是空的
     var slotsOn by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
@@ -278,10 +325,11 @@ fun YearPage() {
                     color = T.onDeep, lineHeight = 54.sp)
                 Spacer(Modifier.width(6.dp))
                 Text("篇", fontSize = 14.sp, color = T.onDeep2, modifier = Modifier.padding(bottom = 8.dp))
+                // 右上原来还有「年 谱」三个宽字距的字，跟页标题重复 —— 一页一个标题，撤了。
+                // 换成这一年的年份：左一个数、右一个年份，这一行才铺得开
                 Spacer(Modifier.weight(1f))
-                Text("年 谱", fontSize = 15.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.onDeep.copy(0.85f), letterSpacing = 4.sp,
-                    modifier = Modifier.padding(bottom = 8.dp))
+                Text("$year", fontSize = 13.sp, color = T.onDeep2,
+                    modifier = Modifier.padding(bottom = 9.dp))
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -290,42 +338,59 @@ fun YearPage() {
                 fontSize = 12.5.sp, color = T.onDeep2, lineHeight = 19.sp
             )
         }
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("这一年的四个数", "${cal.get(java.util.Calendar.MONTH) + 1}.${cal.get(java.util.Calendar.DAY_OF_MONTH)} 结算")
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(16.dp))
+        // 四个数是一件事，就放在一张卡里。四张卡各自带影、各自圆角，读起来像四件不相干的东西
+        Column(Modifier.fallingIn(2).fillMaxWidth().paperCard()) {
+            Row(Modifier.fillMaxWidth()) {
                 YearStat(Modifier.weight(1f), "%,d".format(totalChars),
                     "总字数" + if (daysWritten > 0) " · 日均 ${totalChars / daysWritten}" else "")
+                Box(Modifier.width(1.dp).height(88.dp).background(T.hair))
                 YearStat(Modifier.weight(1f), "$streak 天", "最长连续")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+            Row(Modifier.fillMaxWidth()) {
                 YearStat(Modifier.weight(1f), topChar?.key ?: "—",
                     "最常写的字" + if (topChar != null) " · ${topChar.value} 次" else "")
+                Box(Modifier.width(1.dp).height(88.dp).background(T.hair))
                 YearStat(Modifier.weight(1f), "$photoCount", "照片 · 都留在本机")
             }
         }
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("这一年的节律", "每月写了几篇")
-        RhythmCard(monthCount, currentMonth, index = 2)
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("你通常在几点写", "一天里的五段")
-        Row(
-            Modifier.height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            HourCard(hourBuckets, Modifier.weight(1f).fillMaxHeight(), index = 3)
-            GapCard(gap, Modifier.weight(1f).fillMaxHeight(), index = 3)
+        Spacer(Modifier.height(8.dp))
+        // 下面三块（节律 / 何时写 / 结算）合成一张「这一年的账」：
+        // 分开是三张卡三道影，合起来是一件事的三个切面，每块自己带名字
+        Column(Modifier.fallingIn(2).fillMaxWidth().paperCard()) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Text("每月写了几篇", fontSize = 11.5.sp, color = T.sub, letterSpacing = 0.4.sp)
+                Spacer(Modifier.height(10.dp))
+                RhythmBars(monthCount, currentMonth)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                HourCard(hourBuckets, Modifier.weight(1f), index = 3)
+                Box(Modifier.width(1.dp).fillMaxHeight().background(T.hair))
+                GapCard(gap, Modifier.weight(1f), index = 3)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+            Row(
+                Modifier.fillMaxWidth().pressClickable { sub = "flags" }
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("年底结算", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        fontFamily = T.serif, color = T.ink, letterSpacing = 0.4.sp)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        if (flags.isEmpty()) "还没立过 flag · 点进去给自己立一件事"
+                        else "立了 ${flags.size} 件 · 兑现 ${flags.count { it.done == 1 }} 件 · " +
+                            "还有 ${flags.count { it.done == 0 && it.dueDate >= dayKeyOf(System.currentTimeMillis()) }} 件没到期",
+                        fontSize = 11.5.sp, color = T.sub, lineHeight = 16.sp
+                    )
+                }
+                Text("›", fontSize = 20.sp, color = T.sub.copy(0.65f))
+            }
         }
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("年底结算", "立过的事")
-        SettlementCard(flags, index = 4)
-        Spacer(Modifier.height(22.dp))
-
-        BlockTitle("重读", "挑三篇")
+        Spacer(Modifier.height(16.dp))
         val reread = remember(entries) {
             val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
             val lastYear = entries.firstOrNull { it.dateKey.substring(5) == today && !it.dateKey.startsWith("$year-") }
@@ -340,10 +405,18 @@ fun YearPage() {
         if (reread.isEmpty()) {
             Text("写下第一篇，这里就会有可重读的。", fontSize = Type.bodyS, color = T.sub)
         } else {
-            Column(Modifier.fillMaxWidth().paperCard().padding(horizontal = 18.dp, vertical = 6.dp)) {
+            Column(Modifier.fillMaxWidth().paperCard().padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 6.dp)) {
+                // 卡里先给这块起个名字，跟别的卡一致：不看标题也该知道这是「重读」，不是又一串日记
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("重读", fontSize = 16.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                        color = T.ink, letterSpacing = 0.4.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("${reread.size} 条 · 随手翻", fontSize = Type.tiny, color = T.sub.copy(0.8f))
+                }
+                Spacer(Modifier.height(2.dp))
                 reread.forEachIndexed { i, (label, e) ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { opened = e }.padding(vertical = 13.dp),
+                        Modifier.fillMaxWidth().clickable { opened = e }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -362,9 +435,425 @@ fun YearPage() {
     }
 }
 
+/**
+ * 回望页上的打脸日历：不折成一行入口，直接把立过的事摆出来。
+ *
+ * 这一页本来只有四件事，全折成一级卡之后下半屏是空的 ——
+ * 「立过什么」是回望里最该看见的一件，摆出来既填了页面，也真的有用：
+ * 到期的就在首页看得见，不用点进去才知道该答一句了。
+ *
+ * 右边那个「做到了？」是真按钮：点了当场记上，不再只是把人送进二级页。
+ */
 @Composable
-private fun YearStat(modifier: Modifier, value: String, label: String) {
-    Column(modifier.height(102.dp).paperCard().padding(16.dp)) {
+private fun FlagsOnPage(flags: List<Flag>, index: Int = 0, onToggle: (Flag) -> Unit,
+                        onAdd: (String, String) -> Unit, onOpen: () -> Unit) {
+    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    val today = fmt.format(java.util.Date())
+    val doneN = flags.count { it.done == 1 }
+    val dueN = flags.count { it.done == 0 && it.dueDate <= today }
+    // 一级页当场就能立一个：以前这里写着「立一个 flag」，点下去却只是跳二级页，等于假按钮
+    var composing by remember { mutableStateOf(false) }
+    Column(Modifier.fallingIn(index).fillMaxWidth().paperCard()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("打脸日历", fontSize = 16.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                color = T.ink, letterSpacing = 0.4.sp)
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (flags.isEmpty()) "空的" else "立了 ${flags.size} 件 · 兑现 $doneN 件",
+                fontSize = Type.tiny, color = T.sub.copy(0.8f)
+            )
+        }
+        if (flags.isEmpty()) {
+            Text(
+                "立一件、写个日子。到期那天它会自己跳出来问一句：做到了没？只问不罚。",
+                fontSize = Type.bodyS, color = T.sub, lineHeight = 21.sp,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp)
+            )
+        } else {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+                val sorted = flags.sortedBy { it.dueDate }
+                sorted.forEachIndexed { i, f ->
+                    val due = f.dueDate <= today
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen() }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(f.title, fontSize = Type.body, color = T.ink, maxLines = 1)
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                when {
+                                    f.done == 1 -> "${f.dueDate} · 兑现了"
+                                    due -> "${f.dueDate} · 到期了，就等这一句"
+                                    else -> {
+                                        val left = runCatching {
+                                            daysLeft(fmt.parse(f.dueDate)!!.time, System.currentTimeMillis())
+                                        }.getOrDefault(0L)
+                                        "${f.dueDate} · 还有 $left 天"
+                                    }
+                                },
+                                fontSize = Type.tiny, color = T.sub
+                            )
+                        }
+                        // 真按钮：点了当场记上。以前这里是个长得像按钮的字，一点只是进二级页
+                        if (f.done == 1) {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(T.rChip)).background(T.brand)
+                                    .clickable(interactionSource = null, indication = null) { onToggle(f) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("✓ 做到了", fontSize = Type.tiny, color = Color.White,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(T.rChip))
+                                    .border(1.dp, if (due) T.brand else T.hair, RoundedCornerShape(T.rChip))
+                                    .clickable(interactionSource = null, indication = null) { onToggle(f) }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    if (due) "做到了？" else "记一笔",
+                                    fontSize = Type.tiny,
+                                    color = if (due) T.brand else T.sub,
+                                    fontWeight = if (due) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                    if (i < sorted.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+        }
+        if (composing) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                FlagForm(
+                    onSubmit = { t, d -> onAdd(t, d); composing = false },
+                    onCancel = { composing = false }
+                )
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("＋ 快速立一个 flag", fontSize = Type.body, color = T.brandTx,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.pressClickable { composing = true }.padding(vertical = 2.dp))
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (dueN > 0) "有 $dueN 件到期的" else "到期那天问你一句",
+                    fontSize = Type.tiny, color = T.sub.copy(0.8f)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text("看日历 ›", fontSize = Type.tiny, color = T.brandTx,
+                    modifier = Modifier.pressClickable { onOpen() }.padding(vertical = 2.dp))
+            }
+        }
+    }
+}
+
+/** 立 flag 的表单：写一句 + 在日历上点一天。一级页和二级页共用同一份，行为不会两样 */
+@Composable
+fun FlagForm(onSubmit: (String, String) -> Unit, onCancel: () -> Unit) {
+    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    var title by remember { mutableStateOf("") }
+    // 不再自动往后填七天：日期得自己挑，挑哪天就哪天到期
+    var date by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth()) {
+        Field("要做到什么") {
+            BasicTextField(
+                value = title, onValueChange = { title = it },
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = TextStyle(fontSize = Type.body, color = T.ink),
+                cursorBrush = SolidColor(T.brand),
+                decorationBox = { inner ->
+                    if (title.isEmpty()) Text("例：这周每天 12 点前睡", fontSize = Type.body,
+                        color = T.sub.copy(0.55f))
+                    inner()
+                }
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        DatePickerField(date) { date = it }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SolidBtn("立下") {
+                val d = date
+                if (title.isNotBlank() && d != null) onSubmit(title.trim(), d)
+            }
+            GhostBtn("取消") { onCancel() }
+            Spacer(Modifier.weight(1f))
+            if (title.isNotBlank() && date == null) {
+                Text("先在上面的日历点一天", fontSize = Type.tiny, color = T.sub.copy(0.9f))
+            }
+        }
+    }
+}
+
+/** 「哪天检查」：点开就是一张月历，点哪天算哪天 */
+@Composable
+private fun DatePickerField(value: String?, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(value == null) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().pressClickable { open = !open }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("哪天检查", fontSize = Type.tiny, color = T.sub)
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (value == null) "在日历上点一天" else
+                    "${value.substring(0, 4)} 年 ${value.substring(5, 7).toInt()} 月 ${value.substring(8, 10).toInt()} 日",
+                fontSize = 13.sp, fontFamily = T.serif,
+                color = if (value == null) T.sub.copy(0.7f) else T.ink
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(if (open) "⌃" else "⌄", fontSize = Type.tiny, color = T.sub)
+        }
+        if (open) {
+            Spacer(Modifier.height(4.dp))
+            MonthPicker(selected = value ?: "", onPick = { onPick(it); open = false })
+        }
+    }
+}
+
+/** 一张可点的月历：定高格子、周一开头、今天带金边、选中的那天砖红实心 */
+@Composable
+private fun MonthPicker(selected: String, onPick: (String) -> Unit) {
+    val cal = java.util.Calendar.getInstance()
+    val base = if (selected.length >= 7) selected else
+        "%04d-%02d".format(cal.get(1), cal.get(2) + 1)
+    var ym by remember { mutableStateOf(base.take(7)) }
+    val y = ym.substring(0, 4).toInt()
+    val m = ym.substring(5, 7).toInt()
+    val c = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.YEAR, y); set(java.util.Calendar.MONTH, m - 1); set(java.util.Calendar.DAY_OF_MONTH, 1)
+    }
+    val days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    val firstDow = ((c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)
+    val todayKey = "%04d-%02d-%02d".format(cal.get(1), cal.get(2) + 1, cal.get(5))
+
+    fun shift(delta: Int) {
+        val n = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.YEAR, y); set(java.util.Calendar.MONTH, m - 1); set(java.util.Calendar.DAY_OF_MONTH, 1)
+            add(java.util.Calendar.MONTH, delta)
+        }
+        ym = "%04d-%02d".format(n.get(1), n.get(2) + 1)
+    }
+
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .background(T.surface2.copy(0.85f)).padding(horizontal = 10.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            Text("‹", fontSize = 15.sp, color = T.sub,
+                modifier = Modifier.pressClickable { shift(-1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text("$y 年 $m 月", fontSize = 12.sp, fontFamily = T.serif, color = T.ink2)
+            Text("›", fontSize = 15.sp, color = T.sub,
+                modifier = Modifier.pressClickable { shift(1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEach {
+                Text(it, fontSize = 9.5.sp, color = T.sub.copy(0.65f),
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        val rows = (days + firstDow + 6) / 7
+        (0 until rows).forEach { r ->
+            Row(Modifier.fillMaxWidth()) {
+                (0 until 7).forEach { col ->
+                    val day = r * 7 + col - firstDow + 1
+                    Box(Modifier.weight(1f).height(36.dp).padding(horizontal = 2.dp),
+                        contentAlignment = Alignment.Center) {
+                        if (day in 1..days) {
+                            val key = "%04d-%02d-%02d".format(y, m, day)
+                            val sel = key == selected
+                            Box(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp))
+                                    .background(if (sel) T.brand else Color.Transparent)
+                                    .then(
+                                        if (!sel && key == todayKey) Modifier.border(
+                                            1.dp, if (Toggles.dark) Color(0xFF8A6626) else Color(0xFFD9A441),
+                                            RoundedCornerShape(7.dp)) else Modifier
+                                    )
+                                    .pressClickable { onPick(key) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "$day", fontSize = 12.sp, fontFamily = T.serif,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (sel) Color.White else T.ink
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 打脸日历的二级页：上头一张真的月历，把这一个月里立过的事按日子钉在格子上，
+ * 月底给一句统计（这个月立了几件、兑现几件、兑现率）。下面是原来的清单。
+ */
+@Composable
+private fun FlagsSubPage(repo: Repo, onBack: () -> Unit) {
+    var v by remember { mutableIntStateOf(0) }
+    SubPage("打脸日历", "立过的事，兑现了没有", back = "回望", onBack = onBack) {
+        val flags = remember(v) { repo.flags() }
+        FlagCalendar(flags) { f ->
+            repo.toggleFlag(f.id, if (f.done == 1) 0 else 1)
+            v++
+        }
+        Spacer(Modifier.height(16.dp))
+        FlagsSection(repo = repo, index = 1, head = false, refreshKey = v, onChanged = { v++ })
+    }
+}
+
+@Composable
+private fun FlagCalendar(flags: List<Flag>, onToggle: (Flag) -> Unit) {
+    val cal = java.util.Calendar.getInstance()
+    // 默认停在今天这个月：日历一打开就该是「现在」，不是某件很久以前的旧账
+    var ym by rememberSaveable {
+        mutableStateOf("%04d-%02d".format(cal.get(1), cal.get(2) + 1))
+    }
+    val y = ym.substring(0, 4).toInt()
+    val m = ym.substring(5, 7).toInt()
+    val c = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.YEAR, y)
+        set(java.util.Calendar.MONTH, m - 1)
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+    }
+    val days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    // 周一开头：中文习惯里一格一格看，礼拜一在最左
+    val firstDow = ((c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)
+    val todayKey = "%04d-%02d-%02d".format(
+        java.util.Calendar.getInstance().get(1),
+        java.util.Calendar.getInstance().get(2) + 1,
+        java.util.Calendar.getInstance().get(5))
+    val byDay = flags.filter { it.dueDate.startsWith(ym) }.groupBy { it.dueDate.takeLast(2).toInt() }
+    val monthFlags = byDay.values.flatten()
+    val doneN = monthFlags.count { it.done == 1 }
+    val rate = if (monthFlags.isEmpty()) 0 else doneN * 100 / monthFlags.size
+
+    fun shift(delta: Int) {
+        val n = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.YEAR, y); set(java.util.Calendar.MONTH, m - 1); set(java.util.Calendar.DAY_OF_MONTH, 1)
+            add(java.util.Calendar.MONTH, delta)
+        }
+        ym = "%04d-%02d".format(n.get(1), n.get(2) + 1)
+    }
+
+    Column(Modifier.fallingIn(0).fillMaxWidth().paperCard().padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("到期日历", fontSize = 16.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                color = T.ink, letterSpacing = 0.4.sp)
+            Spacer(Modifier.weight(1f))
+            Text("‹", fontSize = 16.sp, color = T.sub,
+                modifier = Modifier.clickable { shift(-1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text("$y 年 $m 月", fontSize = 12.5.sp, color = T.ink2, fontFamily = T.serif)
+            Text("›", fontSize = 16.sp, color = T.sub,
+                modifier = Modifier.clickable { shift(1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth()) {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEach {
+                Text(it, fontSize = 10.sp, color = T.sub.copy(0.7f),
+                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        val rows = (days + firstDow + 6) / 7
+        (0 until rows).forEach { r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                (0 until 7).forEach { col ->
+                    val idx = r * 7 + col
+                    val day = idx - firstDow + 1
+                    // 格子定高，不按宽度拉成正方：七列铺满屏时正方格一张日历就有 1100px 高，
+                    // 把下面的清单全推到屏外去了
+                    Box(Modifier.weight(1f).height(38.dp).padding(horizontal = 2.dp),
+                        contentAlignment = Alignment.Center) {
+                        if (day in 1..days) {
+                            val key = "%04d-%02d-%02d".format(y, m, day)
+                            val fl = byDay[day].orEmpty()
+                            val allDone = fl.isNotEmpty() && fl.all { it.done == 1 }
+                            val hasDue = fl.any { it.done == 0 && it.dueDate <= todayKey }
+                            Box(
+                                Modifier.fillMaxSize()
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(
+                                        when {
+                                            fl.isEmpty() -> Color.Transparent
+                                            allDone -> T.soft
+                                            hasDue -> T.brand.copy(0.13f)
+                                            else -> T.tint.copy(0.75f)
+                                        }
+                                    )
+                                    .then(
+                                        if (fl.isNotEmpty()) Modifier.clickable(
+                                            interactionSource = null, indication = null
+                                        ) { fl.first().let(onToggle) } else Modifier
+                                    )
+                                    .then(
+                                        if (key == todayKey) Modifier.border(
+                                            1.2.dp, if (Toggles.dark) Color(0xFF8A6626) else Color(0xFFD9A441),
+                                            RoundedCornerShape(7.dp)) else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "$day",
+                                    fontSize = 12.sp,
+                                    fontFamily = T.serif,
+                                    fontWeight = if (fl.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
+                                    color = when {
+                                        allDone -> T.brand
+                                        hasDue -> T.brand
+                                        fl.isNotEmpty() -> T.ink
+                                        else -> T.sub.copy(0.75f)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
+        Spacer(Modifier.height(12.dp))
+        if (monthFlags.isEmpty()) {
+            Text("这个月还没立过什么。点下面的「立一个 flag」，写个日子。",
+                fontSize = Type.bodyS, color = T.sub, lineHeight = 21.sp)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$doneN", fontSize = 24.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.ink, lineHeight = 26.sp)
+                Text("/ ${monthFlags.size} 件兑现", fontSize = Type.tiny,
+                    color = T.sub, modifier = Modifier.padding(bottom = 2.dp))
+                Spacer(Modifier.weight(1f))
+                Text("兑现率 $rate%", fontSize = 12.sp, color = if (rate >= 50) T.brand else T.sub,
+                    modifier = Modifier.padding(bottom = 2.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("这个月立了 ${monthFlags.size} 件，兑了 $doneN 件，还剩 ${monthFlags.size - doneN} 件。格子里点一下就能改。",
+                fontSize = Type.tiny, color = T.sub.copy(0.9f), lineHeight = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun YearStat(modifier: Modifier, value: String, label: String) {    Column(modifier.height(88.dp).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(value, fontSize = 26.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
             color = T.ink, lineHeight = 30.sp, maxLines = 1)
         Spacer(Modifier.height(5.dp))
@@ -396,11 +885,12 @@ private val MONTH_NAME = listOf("正月","二月","三月","四月","五月","�
  * 断掉的那几个月要看得出来断了，不是拿一根零高度的柱假装它存在。
  */
 @Composable
-private fun RhythmCard(counts: List<Int>, currentMonth: Int, index: Int) {
+private fun RhythmBars(counts: List<Int>, currentMonth: Int) {
     val maxV = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
-    Column(Modifier.fallingIn(index).fillMaxWidth().paperCard().padding(horizontal = 18.dp, vertical = 16.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().height(78.dp),
+            // 柱区收到 56dp：月份空着的时候 78dp 就是一大片白，柱子全趴在底线下面
+            Modifier.fillMaxWidth().height(56.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Bottom
         ) {
@@ -409,7 +899,7 @@ private fun RhythmCard(counts: List<Int>, currentMonth: Int, index: Int) {
                     if (v == 0) {
                         Box(Modifier.fillMaxWidth().height(1.dp).background(T.hair))
                     } else {
-                        val h = (74f * v / maxV).coerceAtLeast(4f)
+                        val h = (54f * v / maxV).coerceAtLeast(4f)
                         Box(
                             // 柱身收窄到 11dp：一根柱子撑满整格，会像一块红砖立在纸上
                             Modifier.width(11.dp).height(h.dp)
@@ -460,9 +950,9 @@ private val HOUR_LABELS = listOf("凌晨", "早上", "午后", "晚上", "深夜
 private fun HourCard(b: IntArray, modifier: Modifier, index: Int) {
     val maxV = (b.maxOrNull() ?: 0).coerceAtLeast(1)
     val peak = b.indices.maxByOrNull { b[it] } ?: 0
-    Column(modifier.fallingIn(index).paperCard().padding(14.dp)) {
+    Column(modifier.fallingIn(index).padding(14.dp)) {
         Text("常在几点写", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = T.ink)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         b.indices.forEach { i ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -523,7 +1013,7 @@ private fun GapCard(gap: Gap, modifier: Modifier, index: Int) {
         gap.days <= 0 -> "写过的日子都接上了，一天没断。"
         else -> "${dateLabel(gap.from)} 到 ${dateLabel(gap.to)}"
     }
-    Column(modifier.fallingIn(index).paperCard().padding(14.dp)) {
+    Column(modifier.fallingIn(index).fillMaxHeight().padding(14.dp)) {
         Text("最长停笔", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = T.ink)
         Spacer(Modifier.height(12.dp))
         Text(
@@ -569,7 +1059,7 @@ private fun SettlementCard(flags: List<Flag>, index: Int) {
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth()) {
                 Text(
                     when {
