@@ -73,10 +73,21 @@ private val DAY_FMT = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 fun dayKeyOf(ms: Long): String =
     DAY_FMT.format(Date(ms - Toggles.dayStart * 3600_000L))
 
+/** 某一天是 1970-01-01 起第几天。跨月、跨年、夏令时都按日历数，不按 86,400,000 毫秒硬除 */
+fun dayIndexOf(dateKey: String): Long = java.time.LocalDate.parse(dateKey).toEpochDay()
+
+/** 从某一天往后挪 delta 天，仍然是 yyyy-MM-dd */
+fun dayKeyShift(dateKey: String, delta: Long): String =
+    java.time.LocalDate.parse(dateKey).plusDays(delta).toString()
+
+/** 两个时刻之间隔了几个逻辑日；正数表示 to 在 from 之后。信件、焚化炉、flag 的天数都按它算 */
+fun logicalDaysBetween(fromMs: Long, toMs: Long): Long =
+    dayIndexOf(dayKeyOf(toMs)) - dayIndexOf(dayKeyOf(fromMs))
+
 /**
- * 今天到底是哪一天，做成一个可观察的值。
+ * 今天到底是哪一天，做成一个可观察的值 —— 全站唯一的「今天」。
  *
- * 页面里读 [Day.key] 就会跟着跨点自己重组；不读的地方仍用 repo.todayKey()。
+ * 页面里读 [Day.key] 就会跟着跨点自己重组；数据层用 [dayKeyOf]。
  * [roll] 在前台每分钟对一次表，跨点了就返回刚过去的那一天，好把它并成一则。
  */
 object Day {
@@ -215,7 +226,6 @@ class SqlRepo(ctx: Context) : Repo {
     private val appCtx = ctx.applicationContext
     private val db = Db(ctx).writableDatabase
     private val prefs = appCtx.getSharedPreferences("diary_prefs", Context.MODE_PRIVATE)
-    private val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     override fun todayKey(): String = dayKeyOf(System.currentTimeMillis())
 
     override fun entry(dateKey: String): DiaryEntry? {
@@ -776,11 +786,8 @@ class SqlRepo(ctx: Context) : Repo {
     /** 示例数据带 demo- 前缀的固定 id，方便「只清示例」和「补回来」都认得出来 */
     private fun seedDemoRows() {
         val now = System.currentTimeMillis()
-        fun keyDaysAgo(d: Int): String {
-            val c = java.util.Calendar.getInstance()
-            c.add(java.util.Calendar.DAY_OF_MONTH, -d)
-            return fmt.format(Date(c.timeInMillis))
-        }
+        val todayKey = dayKeyOf(now)
+        fun keyDaysAgo(d: Int): String = dayKeyShift(todayKey, -d.toLong())
         fun hasEntry(id: String): Boolean {
             val c = db.query("entry", arrayOf("id"), "id=?", arrayOf(id), null, null, null)
             return c.use { it.moveToFirst() }
@@ -826,9 +833,9 @@ class SqlRepo(ctx: Context) : Repo {
             db.insert("entry", null, cv)
         }
         // 今日一字：熬（demo=1，清示例只认这个标记，不按字认）
-        if (char(fmt.format(Date())) == null) {
+        if (char(todayKey) == null) {
             val cvChar = ContentValues().apply {
-                put("date_key", fmt.format(Date())); put("ch", "熬"); put("reason", "期末周，大家都在熬。")
+                put("date_key", todayKey); put("ch", "熬"); put("reason", "期末周，大家都在熬。")
                 put("updated_at", now); put("demo", 1)
             }
             db.insert("one_char", null, cvChar)
@@ -996,18 +1003,15 @@ fun dateLabel(dateKey: String): String {
     return if (p.size == 3) "${p[1].toIntOrNull() ?: ""}月${p[2].toIntOrNull() ?: ""}日" else dateKey
 }
 
-/** 最后书写时间的说法：今天/昨天只写几点，更早写日期 */
+/** 最后书写时间的说法：今天/昨天只写几点，更早写日期。今天/昨天按逻辑日算，不按零点 */
 fun writtenLabel(ms: Long): String {
     if (ms <= 0) return ""
-    val now = java.util.Calendar.getInstance()
     val t = java.util.Calendar.getInstance().apply { timeInMillis = ms }
     val hm = String.format("%02d:%02d", t.get(java.util.Calendar.HOUR_OF_DAY), t.get(java.util.Calendar.MINUTE))
-    fun sameDay(a: java.util.Calendar, b: java.util.Calendar) =
-        a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
-        a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
-    if (sameDay(now, t)) return "今天 $hm"
-    val y = (now.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }
-    if (sameDay(y, t)) return "昨天 $hm"
+    val key = dayKeyOf(ms)
+    val today = Day.key
+    if (key == today) return "今天 $hm"
+    if (key == dayKeyShift(today, -1)) return "昨天 $hm"
     return String.format("%d.%02d.%02d %s",
         t.get(java.util.Calendar.YEAR), t.get(java.util.Calendar.MONTH) + 1,
         t.get(java.util.Calendar.DAY_OF_MONTH), hm)

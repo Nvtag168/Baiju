@@ -158,11 +158,8 @@ private fun MonthGrid(year: Int, month: Int, written: Set<String>) {
         set(java.util.Calendar.MONTH, month - 1)
         set(java.util.Calendar.DAY_OF_MONTH, 1)
     }.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-    val now = java.util.Calendar.getInstance()
-    val todayKey = "%04d-%02d-%02d".format(
-        now.get(java.util.Calendar.YEAR),
-        now.get(java.util.Calendar.MONTH) + 1,
-        now.get(java.util.Calendar.DAY_OF_MONTH))
+    // 今天那一格的金边跟着逻辑日走，不跟着系统零点
+    val todayKey = Day.key
     val cols = 7
     // 缝要明显比印里面那道白缝宽，不然十三道红挤在一起，分不清哪枚是哪枚
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -269,9 +266,11 @@ fun MinePage() {
     // 改成 LaunchedEffect 驱动：进页面读一次真实值，countUpNumber 再从 0 滚到它。
     var count by remember { mutableIntStateOf(0) }
     var charCount by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(version) {
+    // 这一页的「今天」「今年」都从逻辑日取；读 Day.key，跨过日界线会自己重组
+    val todayKey = Day.key
+    LaunchedEffect(version, todayKey) {
         count = repo.entryCount()
-        charCount = repo.char(repo.todayKey())?.ch
+        charCount = repo.char(todayKey)?.ch
     }
     val shownCount = countUpNumber(count, start = true)
     var showSettings by remember { mutableStateOf(false) }
@@ -279,7 +278,7 @@ fun MinePage() {
     val letters = remember(version) { repo.letters() }
     val burns = remember(version) { repo.burns() }
     val entries = remember(version) { repo.entries(2000) }
-    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val year = todayKey.substring(0, 4).toInt()
     // 字墙的分子是「这一年写过几天」，不是「有几天定了每日一字」
     // —— 之前写成后者，写满一个月也只显示三天
     val charDays = remember(version) {
@@ -291,16 +290,14 @@ fun MinePage() {
             entries.count { it.dateKey.startsWith("$year-") && it.dateKey.substring(5, 7).toInt() == m }
         }
     }
-    val streak = remember(version) {
+    val streak = remember(version, todayKey) {
         val days = entries.map { it.dateKey }.distinct().sorted()
         var cur = 0
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-        var expect = fmt.format(java.util.Date())
+        var expect = todayKey
         val daySet = days.toSet()
         while (expect in daySet) {
             cur++
-            val d = fmt.parse(expect)!!.time - 86400000L
-            expect = fmt.format(java.util.Date(d))
+            expect = dayKeyShift(expect, -1)
         }
         cur
     }
@@ -367,11 +364,10 @@ fun MinePage() {
         // 年印盖上之后，点一下可以翻回十二枚月印看
         var showMonthSeals by rememberSaveable { mutableStateOf(false) }
         val written = entries.map { it.dateKey }.toSet()
-        val calNow = java.util.Calendar.getInstance()
-        val yearNow = calNow.get(java.util.Calendar.YEAR)
-        val monthNow = calNow.get(java.util.Calendar.MONTH) + 1
+        val yearNow = year
+        val monthNow = todayKey.substring(5, 7).toInt()
         // 一年写满：这一年的每一天都有字，才配盖那枚年印
-        val yearSealed = remember(version) {
+        val yearSealed = remember(version, year) {
             val daysInYear = java.util.Calendar.getInstance().apply {
                 set(java.util.Calendar.YEAR, year)
                 set(java.util.Calendar.DAY_OF_YEAR, 1)
@@ -432,7 +428,7 @@ fun MinePage() {
             Spacer(Modifier.height(14.dp))
             // 连续 / 累计 / 信件 三个数撤了：篇数和连续天数墨卡上已经有了，
             // 同一页把同一个数说两遍，读者会以为说的是两件事
-            Text("烦恼 ${burns.size} 件 · 记忆盲盒 ${entries.size} 篇可抽 · 信件 ${letters.count { it.unlockAt <= System.currentTimeMillis() }} 封可读",
+            Text("烦恼 ${burns.size} 件 · 记忆盲盒 ${entries.size} 篇可抽 · 信件 ${letters.count { dayKeyOf(it.unlockAt) <= todayKey }} 封可读",
                 fontSize = Type.tiny, color = T.sub)
         }
         Spacer(Modifier.height(14.dp))

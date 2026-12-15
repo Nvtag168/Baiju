@@ -38,10 +38,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** 今天的中文日期：M月d日 周X */
+/** 今天的中文日期：M月d日 周X。按逻辑日算，跟日界线一致 */
 fun todayLabel(): String {
-    val now = Calendar.getInstance()
-    val md = SimpleDateFormat("M月d日", Locale.CHINA).format(Date())
+    val key = Day.key
+    val now = Calendar.getInstance().apply {
+        time = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(key)!!
+    }
+    val md = SimpleDateFormat("M月d日", Locale.CHINA).format(now.time)
     val week = when (now.get(Calendar.DAY_OF_WEEK)) {
         Calendar.MONDAY -> "周一"
         Calendar.TUESDAY -> "周二"

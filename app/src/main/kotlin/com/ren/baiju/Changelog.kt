@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.8.6.3"
+const val CURRENT_VERSION = "v1.8.6.4"
 
 data class Release(
     val version: String,
@@ -15,6 +15,13 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.8.6.4", "12-15", listOf(
+            "「今天」全站统一按日界线算：日界线设在凌晨 4 点，三点打开回望、信件、焚化炉、日印、连续天数、flag 到期，看到的还是同一天，不会有的地方已经翻篇、有的地方还停在昨天",
+            "信件的解锁、焚化炉开封、还有几天到期，也改成数日子，不再按零点切",
+            "跨过日界线时，停在页面上的内容会自己刷新；从后台回来也先对一次表，不用退出重进"
+        )
+    ),
     Release(
         "v1.8.6.3", "12-15", listOf(
             "「清除示例」不再按「熬」这个字认：你自己真定过「熬」的那一天，清示例时不会跟着被删；只有载入进去的示例才会被清",

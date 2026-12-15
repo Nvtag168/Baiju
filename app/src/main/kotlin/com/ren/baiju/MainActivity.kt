@@ -71,6 +71,24 @@ fun DiaryApp() {
         }
     }
 
+    // 从后台回来先对一次表：半夜锁屏、早上再打开，不能还停在昨天
+    val host = androidx.compose.ui.platform.LocalContext.current as? androidx.lifecycle.LifecycleOwner
+    LaunchedEffect(host) {
+        if (host == null) return@LaunchedEffect
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val ended = Day.roll()
+                if (ended != null && Toggles.oneADay) repo.mergeDay(ended)
+            }
+        }
+        host.lifecycle.addObserver(observer)
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            host.lifecycle.removeObserver(observer)
+        }
+    }
+
     // 跟随系统深色：只有「跟着系统」开着的时候才由系统说了算。
     // 手动拨过黑夜模式，设置里会把这一项自动关掉，免得两边打架
     val cfg = LocalConfiguration.current

@@ -52,7 +52,7 @@ fun WritePage() {
     val shownDays = countUpNumber(days, start = true)
     // 今天写的几条：一天可以有多篇。进页面默认接着写今天最近那条，点「再写一条」才另起一篇
     var editingId by remember {
-        mutableStateOf(repo.entriesOfDay(dayKeyOf(System.currentTimeMillis())).firstOrNull()?.id)
+        mutableStateOf(repo.entriesOfDay(Day.key).firstOrNull()?.id)
     }
     // 编辑器的重置键。只有点「再写一条」才 +1 —— 不能拿 editingId 当键，见 DiaryEditor 里的注释
     var session by remember { mutableIntStateOf(0) }

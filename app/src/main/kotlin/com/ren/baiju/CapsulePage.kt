@@ -41,8 +41,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 fun fmtDay(ms: Long): String = SimpleDateFormat("yyyy.MM.dd", Locale.US).format(Date(ms))
-fun daysLeft(ms: Long, now: Long): Long = Math.max(0, (ms - now) / 86400000L)
-fun daysSpan(from: Long, to: Long): Long = Math.max(0, (to - from) / 86400000L)
+/** 还有几天到期。按逻辑日数，不按零点，也不按 86,400,000 毫秒硬除 */
+fun daysLeft(ms: Long, now: Long): Long = Math.max(0, logicalDaysBetween(now, ms))
+fun daysSpan(from: Long, to: Long): Long = Math.max(0, logicalDaysBetween(from, to))
 
 /**
  * 封条：一条压在深卡上的斜纹纸带，中间一句「封 · N 天后开」。
@@ -82,9 +83,11 @@ private fun SealBand(days: Long) {
 }
 
 @Composable
-fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
+fun LettersSection(repo: Repo, index: Int = 0) {
     var version by remember { mutableIntStateOf(0) }
     val letters = remember(version) { repo.letters() }
+    // 信封开没开、还有几天，全按逻辑日算；读 Day.key 才能在跨过日界线时自己重组
+    val todayKey = Day.key
     var composing by remember { mutableStateOf(false) }
 
     // 不再另起「时光信件」小标题：墨段顶上那行灰字就是它的名字，两行名字隔 200px 是重复
@@ -103,7 +106,7 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GhostBtn("取消") { composing = false }
                 SolidBtn("存进时间囊") {
-                    if (body.isNotBlank()) { repo.addLetter(title, body, now + (days.toLongOrNull() ?: 30) * 86400000L); composing = false; version++ }
+                    if (body.isNotBlank()) { repo.addLetter(title, body, System.currentTimeMillis() + (days.toLongOrNull() ?: 30) * 86400000L); composing = false; version++ }
                 }
             }
         }
@@ -112,8 +115,8 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
 
     // 墨卡独立一张，信封列表另起一张白卡。
     // 试过把黑白两块拼成一张卡：卡里那道黑白的接缝怎么看都像印歪了，墨就得是墨、纸就得是纸
-    val lockedLetters = letters.filter { it.unlockAt > now }
-    val readable = letters.filter { it.unlockAt <= now }
+    val lockedLetters = letters.filter { dayKeyOf(it.unlockAt) > todayKey }
+    val readable = letters.filter { dayKeyOf(it.unlockAt) <= todayKey }
     val nearest = lockedLetters.minByOrNull { it.unlockAt }
     Column(
         Modifier.fallingIn(index).fillMaxWidth().inkCard().padding(horizontal = 20.dp, vertical = 18.dp)
@@ -130,7 +133,7 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
         Text(
             when {
                 letters.isEmpty() -> "还没有信。给未来的自己写句话，定个日子再打开。"
-                nearest != null -> "共 ${letters.size} 封 · ${readable.size} 封已解锁可读 · 最近一封还有 ${daysLeft(nearest.unlockAt, now)} 天到期"
+                nearest != null -> "共 ${letters.size} 封 · ${readable.size} 封已解锁可读 · 最近一封还有 ${daysLeft(nearest.unlockAt, System.currentTimeMillis())} 天到期"
                 else -> "共 ${letters.size} 封 · 都已解锁可读"
             },
             fontSize = 12.5.sp, color = T.onDeep2, lineHeight = 19.sp
@@ -162,7 +165,7 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
         } else {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                 letters.sortedBy { it.unlockAt }.forEachIndexed { i, l ->
-                    val locked = l.unlockAt > now
+                    val locked = dayKeyOf(l.unlockAt) > todayKey
                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(30.dp).clip(CircleShape).background(if (locked) T.track else T.soft), contentAlignment = Alignment.Center) {
                             Text(if (locked) "封" else "启", fontSize = 12.sp, color = if (locked) T.sub else T.brand)
@@ -173,7 +176,7 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
                                 fontWeight = if (locked) FontWeight.Normal else FontWeight.Medium, maxLines = 1)
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                if (locked) "${fmtDay(l.unlockAt)} 解锁 · 写于 ${fmtDay(l.createdAt)} · 还有 ${daysLeft(l.unlockAt, now)} 天"
+                                if (locked) "${fmtDay(l.unlockAt)} 解锁 · 写于 ${fmtDay(l.createdAt)} · 还有 ${daysLeft(l.unlockAt, System.currentTimeMillis())} 天"
                                 else "${fmtDay(l.createdAt)} · 已解锁 · 可重读",
                                 fontSize = Type.tiny, color = T.sub
                             )
@@ -205,9 +208,11 @@ fun LettersSection(repo: Repo, now: Long, index: Int = 0) {
 }
 
 @Composable
-fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
+fun BurnSection(repo: Repo, index: Int = 0) {
     var version by remember { mutableIntStateOf(0) }
     val burns = remember(version) { repo.burns() }
+    // 开没开封、封了几天，全按逻辑日算；读 Day.key 才能在跨过日界线时自己重组
+    val todayKey = Day.key
     var composing by remember { mutableStateOf(false) }
 
     // 卡外不再挂「烦恼焚化炉」标题：名字写进墨卡顶那一行
@@ -219,7 +224,7 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GhostBtn("取消") { composing = false }
-                SolidBtn("扔进去 · 锁 7 天") { if (body.isNotBlank()) { repo.addBurn(body, now + 7 * 86400000L); composing = false; version++ } }
+                SolidBtn("扔进去 · 锁 7 天") { if (body.isNotBlank()) { repo.addBurn(body, System.currentTimeMillis() + 7 * 86400000L); composing = false; version++ } }
             }
         }
         return
@@ -227,8 +232,8 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
 
     // 到期前彻底锁着：正文一个字都不显示，也不能烧。
     // 时间到了才「打开」，打开以后才让人决定：烧掉，还是留下。
-    val locked = burns.filter { it.kept == 0 && it.unlockAt > now }
-    val due = burns.filter { it.kept == 0 && it.unlockAt <= now }
+    val locked = burns.filter { it.kept == 0 && dayKeyOf(it.unlockAt) > todayKey }
+    val due = burns.filter { it.kept == 0 && dayKeyOf(it.unlockAt) <= todayKey }
     val kept = burns.filter { it.kept == 1 }
 
     // ── 焚化炉：照 HTML .furnace 重写 ──
@@ -357,7 +362,7 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
                             lineHeight = 28.sp, maxLines = 12
                         )
                         Spacer(Modifier.height(10.dp))
-                        val held = daysSpan(top.createdAt, now)
+                        val held = daysSpan(top.createdAt, System.currentTimeMillis())
                         Text(
                             "写于 ${fmtDay(top.createdAt)}" + if (held >= 1) " · 封了 $held 天" else "",
                             fontSize = Type.tiny, color = T.onDeep.copy(0.42f)
@@ -393,7 +398,7 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
                         Modifier.fillMaxWidth()
                             .graphicsLayer { alpha = bodyAlpha; translationY = bodyY.dp.toPx() }
                     ) {
-                        SealBand(daysLeft(next, now))
+                        SealBand(daysLeft(next, System.currentTimeMillis()))
                     }
                 }
 
@@ -426,7 +431,7 @@ fun BurnSection(repo: Repo, now: Long, index: Int = 0) {
                     fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (locked.isNotEmpty()) "锁 7 天 · 下一封 ${daysLeft(locked.minOf { it.unlockAt }, now)} 天后开"
+                    if (locked.isNotEmpty()) "锁 7 天 · 下一封 ${daysLeft(locked.minOf { it.unlockAt }, System.currentTimeMillis())} 天后开"
                     else "锁 7 天 · 到期才回来",
                     fontSize = Type.tiny, color = T.onDeep.copy(0.42f)
                 )
@@ -458,7 +463,7 @@ fun FlagsSection(repo: Repo, index: Int = 0, head: Boolean = true,
     var version by remember { mutableIntStateOf(0) }
     val flags = remember(version, refreshKey) { repo.flags() }
     var composing by remember { mutableStateOf(false) }
-    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    val today = Day.key
 
     // 进二级页时页头已经写了「打脸日历」，这里再挂一个小标题就是同一个词出现两遍
     if (head) BlockTitle("打脸日历", "${flags.size} 个 flag")

@@ -58,7 +58,7 @@ fun LettersPage() {
     }
     DiaryScreen {
         PageHead("信件", "写给未来的，也替过去保管。", index = 0)
-        LettersSection(repo, System.currentTimeMillis(), 1)
+        LettersSection(repo, 1)
         Spacer(Modifier.height(16.dp))
         BlindBoxSection(repo, index = 2) { opened = it }
         Spacer(Modifier.height(40.dp))
@@ -154,8 +154,10 @@ fun ReviewPage() {
         return
     }
 
-    val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
-    val sameDay = entries.filter { it.dateKey.substring(5) == today && it.dateKey != repo.todayKey() }
+    // 往年今日按逻辑日算：日界线设在 4 点，凌晨一点打开，看到的还是「昨天」那一组
+    val todayKey = Day.key
+    val today = todayKey.substring(5)
+    val sameDay = entries.filter { it.dateKey.substring(5) == today && it.dateKey != todayKey }
     val flags = remember(version) { repo.flags() }
     val photoCount = remember(version) { repo.memories().size }
 
@@ -177,7 +179,7 @@ fun ReviewPage() {
 
         // 烦恼焚化炉排在最前：攒着不说的事比「往年今日」更压人，先给个出口
         if (Toggles.burn) {
-            BurnSection(repo, System.currentTimeMillis(), 1)
+            BurnSection(repo, 1)
             Spacer(Modifier.height(16.dp))
         }
 
@@ -248,16 +250,17 @@ fun YearPage() {
     val ctx = LocalContext.current
     val repo = remember { Store.get(ctx) }
     val entries = remember { repo.entries(2000) }
+    // 年谱的「今年」「这个月」也跟逻辑日走，读 Day.key 跨过日界线会自己重组
+    val todayKey = Day.key
     var opened by remember { mutableStateOf<DiaryEntry?>(null) }
-    var monthPick by rememberSaveable { mutableStateOf<Int?>(java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1) }
+    var monthPick by rememberSaveable { mutableStateOf<Int?>(todayKey.substring(5, 7).toInt()) }
     var monthsOpen by rememberSaveable { mutableStateOf(false) }
     var sub by rememberSaveable { mutableStateOf<String?>(null) }
     if (opened != null) {
         DiaryDetailView(entry = opened!!, repo = repo, onBack = { opened = null })
         return
     }
-    val cal = java.util.Calendar.getInstance()
-    val year = cal.get(java.util.Calendar.YEAR)
+    val year = todayKey.substring(0, 4).toInt()
     val thisYear = entries.filter { it.dateKey.startsWith("$year-") }
     val byMonth = (1..12).map { m -> thisYear.filter { it.dateKey.substring(5, 7).toInt() == m } }
     val monthWord = byMonth.map { list ->
@@ -271,7 +274,7 @@ fun YearPage() {
     val topChar = thisYear.map { it.dateKey }.distinct().mapNotNull { repo.char(it)?.ch }
         .groupingBy { it }.eachCount().maxByOrNull { it.value }
     val photoCount = remember { repo.memories().size }
-    val currentMonth = cal.get(java.util.Calendar.MONTH) + 1
+    val currentMonth = todayKey.substring(5, 7).toInt()
 
     // ① 每月的篇数：年谱要说的是「写了多少」，月印说的是「盖没盖」，两件事
     val monthCount = byMonth.map { it.size }
@@ -383,7 +386,7 @@ fun YearPage() {
                     Text(
                         if (flags.isEmpty()) "还没立过 flag · 点进去给自己立一件事"
                         else "立了 ${flags.size} 件 · 兑现 ${flags.count { it.done == 1 }} 件 · " +
-                            "还有 ${flags.count { it.done == 0 && it.dueDate >= dayKeyOf(System.currentTimeMillis()) }} 件没到期",
+                            "还有 ${flags.count { it.done == 0 && it.dueDate >= todayKey }} 件没到期",
                         fontSize = 11.5.sp, color = T.sub, lineHeight = 16.sp
                     )
                 }
@@ -391,8 +394,8 @@ fun YearPage() {
             }
         }
         Spacer(Modifier.height(16.dp))
-        val reread = remember(entries) {
-            val today = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date())
+        val reread = remember(entries, todayKey) {
+            val today = todayKey.substring(5)
             val lastYear = entries.firstOrNull { it.dateKey.substring(5) == today && !it.dateKey.startsWith("$year-") }
             val longest = entries.maxByOrNull { it.body.length }
             val oldest = entries.minByOrNull { it.dateKey }
@@ -448,7 +451,8 @@ fun YearPage() {
 private fun FlagsOnPage(flags: List<Flag>, index: Int = 0, onToggle: (Flag) -> Unit,
                         onAdd: (String, String) -> Unit, onOpen: () -> Unit) {
     val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-    val today = fmt.format(java.util.Date())
+    // 到期与否按逻辑日算；读 Day.key 跨过日界线会自己重组
+    val today = Day.key
     val doneN = flags.count { it.done == 1 }
     val dueN = flags.count { it.done == 0 && it.dueDate <= today }
     // 一级页当场就能立一个：以前这里写着「立一个 flag」，点下去却只是跳二级页，等于假按钮
@@ -627,9 +631,9 @@ private fun DatePickerField(value: String?, onPick: (String) -> Unit) {
 /** 一张可点的月历：定高格子、周一开头、今天带金边、选中的那天砖红实心 */
 @Composable
 private fun MonthPicker(selected: String, onPick: (String) -> Unit) {
-    val cal = java.util.Calendar.getInstance()
-    val base = if (selected.length >= 7) selected else
-        "%04d-%02d".format(cal.get(1), cal.get(2) + 1)
+    // 默认停在逻辑日这个月；今天那格的金边也认逻辑日
+    val todayKey = Day.key
+    val base = if (selected.length >= 7) selected else todayKey.take(7)
     var ym by remember { mutableStateOf(base.take(7)) }
     val y = ym.substring(0, 4).toInt()
     val m = ym.substring(5, 7).toInt()
@@ -638,7 +642,6 @@ private fun MonthPicker(selected: String, onPick: (String) -> Unit) {
     }
     val days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
     val firstDow = ((c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)
-    val todayKey = "%04d-%02d-%02d".format(cal.get(1), cal.get(2) + 1, cal.get(5))
 
     fun shift(delta: Int) {
         val n = java.util.Calendar.getInstance().apply {
@@ -722,11 +725,9 @@ private fun FlagsSubPage(repo: Repo, onBack: () -> Unit) {
 
 @Composable
 private fun FlagCalendar(flags: List<Flag>, onToggle: (Flag) -> Unit) {
-    val cal = java.util.Calendar.getInstance()
-    // 默认停在今天这个月：日历一打开就该是「现在」，不是某件很久以前的旧账
-    var ym by rememberSaveable {
-        mutableStateOf("%04d-%02d".format(cal.get(1), cal.get(2) + 1))
-    }
+    // 默认停在逻辑日这个月，今天那格的金边也认逻辑日
+    val todayKey = Day.key
+    var ym by rememberSaveable { mutableStateOf(todayKey.take(7)) }
     val y = ym.substring(0, 4).toInt()
     val m = ym.substring(5, 7).toInt()
     val c = java.util.Calendar.getInstance().apply {
@@ -737,10 +738,6 @@ private fun FlagCalendar(flags: List<Flag>, onToggle: (Flag) -> Unit) {
     val days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
     // 周一开头：中文习惯里一格一格看，礼拜一在最左
     val firstDow = ((c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)
-    val todayKey = "%04d-%02d-%02d".format(
-        java.util.Calendar.getInstance().get(1),
-        java.util.Calendar.getInstance().get(2) + 1,
-        java.util.Calendar.getInstance().get(5))
     val byDay = flags.filter { it.dueDate.startsWith(ym) }.groupBy { it.dueDate.takeLast(2).toInt() }
     val monthFlags = byDay.values.flatten()
     val doneN = monthFlags.count { it.done == 1 }
@@ -1031,7 +1028,7 @@ private fun GapCard(gap: Gap, modifier: Modifier, index: Int) {
 private fun SettlementCard(flags: List<Flag>, index: Int) {
     val total = flags.size
     val done = flags.count { it.done == 1 }
-    val today = dayKeyOf(System.currentTimeMillis())
+    val today = Day.key
     val pending = flags.count { it.done == 0 && it.dueDate >= today }
     val overdue = flags.count { it.done == 0 && it.dueDate < today }
     Column(Modifier.fallingIn(index).fillMaxWidth().paperCard().padding(18.dp)) {
