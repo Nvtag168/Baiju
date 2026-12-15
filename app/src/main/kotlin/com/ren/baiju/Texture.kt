@@ -281,6 +281,31 @@ private val XUAN_GRAIN: android.graphics.Paint by lazy {
  * 换成 Compose 就是三件事：贴在纸上的软影、顶端一线高光、1px 纸边。
  * 卡片底用半透明的 T.surface，底下的纸纹能透上来一点，卡和纸才是同一种料。
  */
+/**
+ * 页头卡：每页顶上那块「这页有多少」的汇总。日记是今日一字，信件是几封未拆，
+ * 年谱是几篇几百字，我的是几篇连几天。
+ *
+ * 原来它叫 inkCard，是深墨底 —— 五页翻过去，每页头顶都压一块黑，读起来像每页都顶着
+ * 同一个仪表盘，而且全页最重的色压在「提醒」上，正文反而轻。
+ *
+ * 现在换成压印的浅纸卡：底色比纸面深一档、贴着纸不浮起、只有一道细描边。
+ * 不上浮这一点很关键 —— 它不立起来，就不会跟下面那张真正要读的纸卡抢「谁是主角」。
+ * 章节是有手感的，页头也应该有，只是不该用黑来表达。
+ */
+fun Modifier.headCard(): Modifier = this
+    .clip(RoundedCornerShape(20.dp))
+    .background(T.head)
+    .border(1.dp, T.hair, RoundedCornerShape(20.dp))
+    .drawWithContent {
+        drawContent()
+        // 顶端一线内高光，像纸被压过一道：不是亮刮痕，压到 0.5 就够
+        val h = 1.dp.toPx()
+        drawLine(
+            Color.White.copy(alpha = if (Toggles.dark) .05f else .55f),
+            Offset(0f, h / 2f), Offset(size.width, h / 2f), strokeWidth = h
+        )
+    }
+
 fun Modifier.paperCard(bg: Color = T.surface, shadow: Boolean = true): Modifier = this
     .then(
         // 同一屏里两张卡都带影，两张就都"立"起来了，焦点会被摊平。需要降级的那张传 shadow = false

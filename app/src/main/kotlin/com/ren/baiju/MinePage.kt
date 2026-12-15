@@ -304,11 +304,10 @@ fun MinePage() {
 
     Box(Modifier.fillMaxSize()) {
     DiaryScreen {
-        // 页头那块墨撤了，数写进标题下面那行小字：一页不再顶一块黑，
-        // 这一页真正的主角是下面那张印满朱印的日印
+        // 页头卡留下，只是换了底：浅纸卡 + 墨字 + 朱印级别的克制，不再是一整块黑
         PageHead(
             "白驹 · 我的",
-            "$shownCount 篇" + if (streak > 0) " · 连续 $streak 天" else " · 今天还没写",
+            "写下来的，都还算数。",
             index = 0
         ) {
             Box(
@@ -321,9 +320,42 @@ fun MinePage() {
             }
         }
 
-        // 这一年写了哪几个月的那排小刻度，跟着墨卡一起撤了：
-        // 下面日印网格本身就是按月一格一格盖出来的，再给一排小柱是同一个信息说两遍
-
+        // 页头卡：几篇、连了几天、这一年哪几个月有字。数据都在卡上，只是底色从墨换成了压印的纸
+        Column(
+            Modifier.fallingIn(1).fillMaxWidth()
+                .headCard()
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$shownCount", fontSize = 34.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
+                    color = T.ink, lineHeight = 36.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("篇", fontSize = 12.5.sp, color = T.ink2, modifier = Modifier.padding(bottom = 5.dp))
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (streak > 0) "连续 $streak 天" else "今天还没写",
+                    fontSize = 12.5.sp, color = T.ink2, modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
+            // 十二小段刻度：一年十二格，写了就点亮。
+            // 不做成通栏等分长条 —— 那会读成一条虚线；十二个小短柱才像刻度
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("这一年的字", fontSize = 11.sp, color = T.sub)
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(12) { i ->
+                        val on = monthDays[i] > 0
+                        Box(
+                            Modifier.size(width = 4.dp, height = 9.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
+                                .background(T.ink.copy(if (on) 0.62f else 0.12f))
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         var wallYear by rememberSaveable { mutableStateOf(false) }
         // 全年视图里点开的那一枚月印。0 = 还是十二枚总览
         var openMonth by rememberSaveable { mutableIntStateOf(0) }

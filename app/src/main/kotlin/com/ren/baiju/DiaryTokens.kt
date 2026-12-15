@@ -22,6 +22,9 @@ object T {
     val bgTop: Color get() = c(0xFFFFFFFF, 0xFF2A241F)
     val surface: Color get() = c(0xCCFFFDF7, 0xCC2A241F) // 原型 --card rgba(255,253,247,.80)
     val surface2: Color get() = c(0xFFFAF6EE, 0xFF262019)
+    // 页头卡：比纸底沉一档的旧纸。页头卡要「压印」而不是「浮起」，所以它得比纸面暗，
+    // 不能比纸面白 —— 白就是又一张浮起来的卡，五页顶上还是顶着同一种卡
+    val head: Color get() = c(0xFFF0E6CE, 0xFF221D18)
     val tint: Color get() = c(0xFFF0E6D4, 0xFF2E2820)
 
     val ink: Color get() = c(0xFF2C2721, 0xFFEDE3D2)

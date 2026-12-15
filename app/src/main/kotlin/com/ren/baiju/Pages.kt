@@ -57,22 +57,38 @@ fun LettersPage() {
         return
     }
     DiaryScreen {
-        // 页头那块墨撤了：几封没拆写在标题下面这行，别再压一整块黑
+        // 页头卡回来了：卡这个形式留着，但不铺墨底 —— 浅纸卡，墨字，数字当主角
         val allLetters = remember { repo.letters() }
         val unopened = allLetters.filter { dayKeyOf(it.unlockAt) > Day.key }
-        PageHead(
-            "信件",
-            when {
-                allLetters.isEmpty() -> "写给未来的，也替过去保管。"
-                unopened.isEmpty() -> "共 ${allLetters.size} 封 · 都已解锁"
-                // 原来写「2 封未拆 · 共 2 封」，未拆就等于共，一句话说两遍
-                else -> "共 ${allLetters.size} 封 · 最近一封 ${daysLeft(unopened.minOf { it.unlockAt }, System.currentTimeMillis())} 天后开"
-            },
-            index = 0
-        )
-        LettersSection(repo, 1)
+        PageHead("信件", "写给未来的，也替过去保管。", index = 0)
+        Column(
+            Modifier.fallingIn(1).fillMaxWidth()
+                .headCard()
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${unopened.size}", fontSize = 34.sp, fontFamily = T.serif,
+                    fontWeight = FontWeight.Bold, color = T.ink, lineHeight = 36.sp
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("封未拆", fontSize = 12.5.sp, color = T.ink2)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    when {
+                        allLetters.isEmpty() -> "还一封没写"
+                        unopened.isEmpty() -> "都已解锁"
+                        // 一句话只说一遍：几封未拆已经在左边，这里只报最近那封什么时候开
+                        else -> "最近一封 ${daysLeft(unopened.minOf { it.unlockAt }, System.currentTimeMillis())} 天后开"
+                    },
+                    fontSize = 12.sp, color = T.sub
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
-        BlindBoxSection(repo, index = 2) { opened = it }
+        LettersSection(repo, 2)
+        Spacer(Modifier.height(16.dp))
+        BlindBoxSection(repo, index = 3) { opened = it }
         Spacer(Modifier.height(40.dp))
     }
 }
@@ -327,17 +343,36 @@ fun YearPage() {
     }
 
     DiaryScreen {
-        // 页头那行小字直接报数：这块原来是一整张墨卡，52 号字写着「12 篇」，
-        // 而下面四宫格又写了一遍总字数、连续天数 —— 同一个屏里两套仪表盘，收掉一套
-        PageHead(
-            "年谱",
-            if (thisYear.isEmpty()) "今年还没写。第一篇写下，年谱就开始了。"
-            else "$year 年 · ${thisYear.size} 篇 · ${"%,d".format(totalChars)} 字 · 写了 $daysWritten 天",
-            index = 0
-        )
+        // 页头卡回来了，改成浅纸卡：只报「今年几篇」这一件四宫格里没有的事，
+        // 总字数 / 最长连续 / 最常写的字交给下面那张四宫格，别两套仪表盘
+        PageHead("年谱", "一年摊开看：几个数，几篇还想再读的字。", index = 0)
+        Column(
+            Modifier.fallingIn(1).fillMaxWidth()
+                .headCard()
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${thisYear.size}", fontSize = 34.sp, fontFamily = T.serif,
+                    fontWeight = FontWeight.Bold, color = T.ink, lineHeight = 36.sp
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("篇", fontSize = 12.5.sp, color = T.ink2)
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.width(1.dp).height(16.dp).background(T.hair))
+                Spacer(Modifier.width(12.dp))
+                Text("$year 年", fontSize = 12.5.sp, color = T.ink2, letterSpacing = 0.6.sp)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (thisYear.isEmpty()) "今年还没写" else "写了 $daysWritten 天",
+                    fontSize = 12.sp, color = T.sub
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
 
         // 四个数是一件事，就放在一张卡里。四张卡各自带影、各自圆角，读起来像四件不相干的东西
-        Column(Modifier.fallingIn(1).fillMaxWidth().paperCard()) {
+        Column(Modifier.fallingIn(2).fillMaxWidth().paperCard()) {
             Row(Modifier.fillMaxWidth()) {
                 YearStat(Modifier.weight(1f), "%,d".format(totalChars),
                     "总字数" + if (daysWritten > 0) " · 日均 ${totalChars / daysWritten}" else "")
@@ -355,7 +390,7 @@ fun YearPage() {
         Spacer(Modifier.height(8.dp))
         // 下面三块（节律 / 何时写 / 结算）合成一张「这一年的账」：
         // 分开是三张卡三道影，合起来是一件事的三个切面，每块自己带名字
-        Column(Modifier.fallingIn(2).fillMaxWidth().paperCard()) {
+        Column(Modifier.fallingIn(3).fillMaxWidth().paperCard()) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Text("每月写了几篇", fontSize = 11.5.sp, color = T.sub, letterSpacing = 0.4.sp)
                 Spacer(Modifier.height(10.dp))

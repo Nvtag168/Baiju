@@ -75,11 +75,10 @@ fun WritePage() {
                 fontSize = 13.sp, fontFamily = T.serif, letterSpacing = 3.sp, color = T.sub
             )
             Spacer(Modifier.weight(1f))
-            // 印章从墨卡里挪到日期这一行的右端：它本来是盖章的位置，孤零零悬在题头右边反而散了
-            if (Toggles.oneChar) SealName("白驹", Modifier.padding(end = 2.dp))
+            // 印章回了页头卡的右上角，这一行只留日期，不再放第二枚
         }
 
-        // ② 题头：今日一字。不套卡、不铺黑底，直接落在纸上
+        // ② 页头卡：今日一字。浅纸卡，不铺墨底
         if (Toggles.oneChar) {
             OneCharInkCard(repo = repo, dateKey = todayKey, index = 1)
             Spacer(Modifier.height(16.dp))
@@ -561,30 +560,33 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         haptic()
     }
 
-    // 题头不再套黑卡：一页只留一个焦点 —— 下面那张写字的纸卡才是焦点。
-    // 这块只说明「今天落哪个字」，直接落在纸底上，连卡边都不给
+    // 页头卡：功能一样不少，只是不再用墨色压一整块。
+    // headCard 是贴纸的浅卡（不浮起），所以它不会跟下面那张写字的纸卡抢主角
     Column(
         Modifier.fallingIn(index).fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 4.dp)
+            .headCard()
+            .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         // 顶上那排时刻刻度去掉了：黄点在墨底上跳，看着像没对齐的进度条，跟「今天落一个字」没关系
         Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.height(58.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.height(52.dp), contentAlignment = Alignment.CenterStart) {
                 if (ch.isNotEmpty()) {
                     // 一张卡里只留一个字，所以字要够大：52sp 撑住这条题头，不用别的装饰
-                    Text(ch, fontSize = 52.sp, fontFamily = T.calli,
-                        color = T.ink, lineHeight = 52.sp,
+                    Text(ch, fontSize = 48.sp, fontFamily = T.calli,
+                        color = T.ink, lineHeight = 48.sp,
                         modifier = Modifier.clickable { chDraft = ""; writing = true })
                 } else {
                     Column {
-                        Text("今日还没落字", fontSize = 20.sp, fontFamily = T.serif,
+                        Text("今日还没落字", fontSize = 19.sp, fontFamily = T.serif,
                             color = T.ink2)
                         // 「写一个字，今天就算落下了。」这句删了：下面那颗朱红按钮自己会说话，
                         // 一句提示加一个按钮讲同一件事，是两遍
                     }
                 }
             }
-            // 朱印搬去日期那一行右端了，这里不再放第二枚
+            Spacer(Modifier.weight(1f))
+            // 朱印还是压在页头卡的右上角：它是这一页的落款，浅卡上正好，不用黑底衬
+            SealName("白驹", Modifier.padding(top = 2.dp))
         }
         // 标签和理由并成一行：以前「今日一字」和理由两行小灰字，同一张卡里两行同构，谁也记不住
         if (ch.isNotEmpty()) {
@@ -616,9 +618,12 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                     color = Color.White, fontWeight = FontWeight.Medium)
             }
             val poolOn = Toggles.charPool && pool.isNotEmpty()
+            // 浅底那颗原来跟卡底同色，搁在浅纸上就等于没有按钮的形状：
+            // 换成本色纸 + 一道细边，在卡里看得出是能按的东西
             Box(
                 Modifier.clip(RoundedCornerShape(T.rChip))
-                    .background(T.surface2.copy(if (poolOn) 1f else 0.55f))
+                    .background(T.paperA.copy(if (poolOn) 1f else 0.5f))
+                    .border(1.dp, T.hair.copy(if (poolOn) 1f else 0.5f), RoundedCornerShape(T.rChip))
                     .then(
                         if (poolOn) Modifier.pressClickable {
                             // 同一天按日期取，不会点一下换一个；第二天自己变
@@ -630,11 +635,12 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                     )
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
-                Text("随一个", fontSize = 12.sp, color = T.sub.copy(if (poolOn) 1f else 0.45f))
+                Text("随一个", fontSize = 12.sp, color = T.ink2.copy(if (poolOn) 1f else 0.45f))
             }
             Box(
                 Modifier.clip(RoundedCornerShape(T.rChip))
-                    .background(T.surface2.copy(if (ch.isNotEmpty()) 1f else 0.55f))
+                    .background(T.paperA.copy(if (ch.isNotEmpty()) 1f else 0.5f))
+                    .border(1.dp, T.hair.copy(if (ch.isNotEmpty()) 1f else 0.5f), RoundedCornerShape(T.rChip))
                     .then(
                         if (ch.isNotEmpty()) Modifier.pressClickable {
                             draft = oc?.reason.orEmpty()
@@ -643,7 +649,7 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                     )
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
-                Text("写一句理由", fontSize = 12.sp, color = T.sub.copy(if (ch.isNotEmpty()) 1f else 0.45f))
+                Text("写一句理由", fontSize = 12.sp, color = T.ink2.copy(if (ch.isNotEmpty()) 1f else 0.45f))
             }
         }
         if (note.isNotEmpty()) {
