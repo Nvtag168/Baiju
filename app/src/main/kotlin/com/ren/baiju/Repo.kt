@@ -594,8 +594,24 @@ class SqlRepo(ctx: Context) : Repo {
         return out
     }
 
-    @Suppress("UNCHECKED_CAST")
+    /**
+     * 下载方向：以电脑为准，全量替换本机数据。
+     *
+     * 一次下载就是一笔事务：要么整份写进去，要么一条都不动。
+     * 中途断网、回包半截、某一列类型不对，都会整批退回，不会留下「日记没了、信件还在」这种半套。
+     */
     override fun applySync(data: Map<*, *>) {
+        db.beginTransaction()
+        try {
+            applySyncLocked(data)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun applySyncLocked(data: Map<*, *>) {
         fun num(x: Any?, def: Long = 0L): Long = when (x) {
             is Number -> x.toLong()
             is String -> x.toLongOrNull() ?: def
@@ -604,7 +620,7 @@ class SqlRepo(ctx: Context) : Repo {
         fun str(x: Any?): String = x?.toString() ?: ""
         fun integer(x: Any?): Int = when (x) { is Number -> x.toInt(); is String -> x.toIntOrNull() ?: 0; else -> 0 }
 
-        // 下载方向：以电脑为准，全量替换本机数据（简单可靠，避免跨端 id 不一致的合并坑）
+        // 全量替换本机数据（简单可靠，避免跨端 id 不一致的合并坑）
         db.execSQL("DELETE FROM entry")
         db.execSQL("DELETE FROM one_char")
         db.execSQL("DELETE FROM letter")

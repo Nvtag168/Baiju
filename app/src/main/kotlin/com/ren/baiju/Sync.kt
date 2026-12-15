@@ -250,7 +250,7 @@ object Sync {
         return out.toByteArray()
     }
 
-    /** 下载：从电脑拉全量并合并进本机 */
+    /** 下载：从电脑拉全量并覆盖进本机（覆盖前备份，写库整笔生效） */
     suspend fun download(ctx: Context, repo: Repo): Result = withContext(Dispatchers.IO) {
         try {
             val b = base(ctx)
@@ -265,7 +265,22 @@ object Sync {
             val obj = JSONObject(text)
             val dataObj = obj.getJSONObject("data")
             val map = jsonToMap(dataObj)
-            withContext(Dispatchers.Main) { repo.applySync(map) }
+
+            // 回包自检：下载是整份覆盖，缺数据就一条都不写
+            checkPayload(map)?.let { why ->
+                return@withContext Result.Fail("$why，会覆盖本机，已取消")
+            }
+
+            // 先把本机存一份：备份没写成，这次就不下载
+            backupBeforeDownload(ctx, repo)
+                ?: return@withContext Result.Fail("本机备份没写成（存储空间不足？），已取消下载，本机数据没动")
+
+            // 写库在 IO 线程，不占主线程；applySync 内部是一笔事务，出错整批回滚
+            try {
+                repo.applySync(map)
+            } catch (e: Exception) {
+                return@withContext Result.Fail("写库失败，已整批回滚，本机数据没动：${e.message ?: "未知错误"}")
+            }
 
             // 把电脑上有的照片、本机缺的拉回来：记录里只有文件名，图本体存在电脑 photos/ 里
             val pulled = pullPhotos(ctx, repo, b)
@@ -276,6 +291,60 @@ object Sync {
         } catch (e: Exception) {
             Result.Fail("下载失败：${e.message ?: "未知错误"}")
         }
+    }
+
+    /** 备份保留几份：够回溯到「误点之前」，又不至于把手机塞满 */
+    private const val BACKUP_KEEP = 5
+
+    /**
+     * 下载前的自动备份：本机全部数据写成一份 JSON，放在应用私有目录 files/sync_backup/。
+     * 文件名带时间戳，按名字排序就是按时间排序，只留最近 [BACKUP_KEEP] 份。
+     * 返回写好的文件；写不成返回 null —— 调用方据此拒绝下载。
+     */
+    private fun backupBeforeDownload(ctx: Context, repo: Repo): File? {
+        return try {
+            val dir = File(ctx.filesDir, "sync_backup")
+            if (!dir.exists() && !dir.mkdirs()) return null
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                .format(java.util.Date())
+            val f = File(dir, "local-$stamp.json")
+            f.writeText(JSONObject(repo.snapshotAll()).toString(), Charsets.UTF_8)
+            if (!f.exists() || f.length() == 0L) return null
+            dir.listFiles { x -> x.isFile && x.name.endsWith(".json") }
+                ?.sortedByDescending { it.name }
+                ?.drop(BACKUP_KEEP)
+                ?.forEach { it.delete() }
+            f
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * 回包自检：下载会先清空本机这几张表，所以缺哪一类都必须拦下来，不能「照删」。
+     * entries 一条都没有、或者某一行连 id 都没有，都算结构不对。
+     * 返回 null 表示可以往下写；否则返回给用户看的原因。
+     */
+    private fun checkPayload(data: Map<*, *>): String? {
+        fun rows(key: String, allowEmpty: Boolean): String? {
+            val v = data[key] ?: return "电脑回包里没有「$key」"
+            val l = v as? List<*> ?: return "电脑回包里「$key」的结构不对"
+            if (!allowEmpty && l.isEmpty()) return "电脑回包里日记是空的"
+            val bad = l.any { row ->
+                val m = row as? Map<*, *> ?: return@any true
+                m["id"]?.toString().isNullOrBlank()
+            }
+            if (bad) return "电脑回包里「$key」的结构不对"
+            return null
+        }
+        rows("entries", allowEmpty = false)?.let { return it }
+        rows("letters", allowEmpty = true)?.let { return it }
+        rows("burns", allowEmpty = true)?.let { return it }
+        rows("flags", allowEmpty = true)?.let { return it }
+        val chars = data["chars"] ?: return "电脑回包里没有「chars」"
+        val charsMap = chars as? Map<*, *> ?: return "电脑回包里「chars」的结构不对"
+        if (charsMap.values.any { it !is Map<*, *> }) return "电脑回包里「chars」的结构不对"
+        return null
     }
 
     private fun jsonToMap(o: JSONObject): Map<String, Any> {

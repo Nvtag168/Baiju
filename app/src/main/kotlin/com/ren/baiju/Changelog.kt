@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.8.6.1"
+const val CURRENT_VERSION = "v1.8.6.2"
 
 data class Release(
     val version: String,
@@ -15,6 +15,15 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.8.6.2", "12-15", listOf(
+            "「从电脑拉取」之前会先把本机数据整份备份到应用里，最多留最近 5 份；备份没写成就不下载，本机不动",
+            "拉取回来的数据要么整批写进去、要么一条都不改：中途出错会整批退回，不会再出现「日记没了、信件还在」这种半套",
+            "电脑回包里日记是空的、或者格式对不上，就直接取消，并告诉你「会覆盖本机，已取消」，不会照着空包把本机清掉",
+            "同步写库挪到后台：拉取时界面不再卡住",
+            "设置里那段说明改成跟实际一致 —— 拉取是整份覆盖，只有上传到电脑时才是同一篇按修改时间新的为准"
+        )
+    ),
     Release(
         "v1.8.6.1", "12-14", listOf(
             "回望页的打脸日历底下多了「＋ 快速立一个 flag」：就在这一页写一句、点一天，立完立刻回到列表，不用再点进二级页绕一圈",

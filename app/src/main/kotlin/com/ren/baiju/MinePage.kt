@@ -822,7 +822,7 @@ private fun SyncCard(repo: Repo, onVersion: () -> Unit) {
             Text(status, fontSize = Type.sub, color = T.brandTx, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(8.dp))
-        Text("同一篇两边都改过，按修改时间新的那份为准。口令自己设，别用默认的。",
+        Text("「从电脑拉取」是整份覆盖本机：拉之前会先把本机数据备份到应用里（留最近 5 份），电脑回包缺数据就取消、本机不动；「上传到电脑」时同一篇才按修改时间新的为准。口令自己设，别用默认的。",
             fontSize = Type.tiny, color = T.sub.copy(0.7f), lineHeight = 18.sp)
     }
 }
