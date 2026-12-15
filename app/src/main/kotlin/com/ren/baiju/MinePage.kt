@@ -498,10 +498,10 @@ private fun SettingsOverlay(repo: Repo, version: Int, onVersion: () -> Unit, onC
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("示例数据", fontSize = Type.tiny, color = T.sub)
                     Spacer(Modifier.weight(1f))
-                    Text(if (demoN > 0) "现在有 $demoN 条" else "已经没有示例了", fontSize = Type.tiny, color = T.sub.copy(0.85f))
+                    Text(if (demoN > 0) "现在有 $demoN 条" else "现在没有示例", fontSize = Type.tiny, color = T.sub.copy(0.85f))
                 }
-                SettingRow("重新载入示例") {
-                    repo.seedDemoIfEmpty(force = true)
+                SettingRow("载入示例") {
+                    repo.loadDemo()
                     demoN = repo.demoCount(); demoMsg = ""
                     onVersion(); onClose()
                 }

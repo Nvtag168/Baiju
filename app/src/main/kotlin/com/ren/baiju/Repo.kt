@@ -156,8 +156,8 @@ interface Repo {
     // 同步相关
     fun pendingChanges(): List<ChangeRecord>
 
-    // 示例数据：首次灌入生活化内容让界面饱满，可一键清空
-    fun seedDemoIfEmpty(force: Boolean = false)
+    /** 示例数据：不再首次启动自动灌入，只在设置里手动「载入示例」，和「清除示例」配对 */
+    fun loadDemo()
     /** 老版本的示例是随机 id，认不出来，这里给它们补上 demo- 前缀 */
     fun migrateDemoIds()
     /** 只清示例，自己写的一条不动 */
@@ -171,12 +171,12 @@ interface Repo {
     fun applySync(data: Map<*, *>)
 }
 
-private class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "diary.db", null, 4) {
+private class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "diary.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         // date_key 不再 UNIQUE：一天可以写多篇，靠 id 区分
         db.execSQL("CREATE TABLE entry (id TEXT PRIMARY KEY, date_key TEXT, title TEXT, body TEXT, created_at INTEGER, updated_at INTEGER, deleted INTEGER DEFAULT 0)")
         db.execSQL("CREATE INDEX idx_entry_date ON entry(date_key)")
-        db.execSQL("CREATE TABLE one_char (date_key TEXT PRIMARY KEY, ch TEXT, reason TEXT, updated_at INTEGER)")
+        db.execSQL("CREATE TABLE one_char (date_key TEXT PRIMARY KEY, ch TEXT, reason TEXT, updated_at INTEGER, demo INTEGER DEFAULT 0)")
         db.execSQL("CREATE TABLE letter (id TEXT PRIMARY KEY, title TEXT, body TEXT, unlock_at INTEGER, created_at INTEGER, updated_at INTEGER, deleted INTEGER DEFAULT 0)")
         db.execSQL("CREATE TABLE burn (id TEXT PRIMARY KEY, body TEXT, unlock_at INTEGER, created_at INTEGER, deleted INTEGER DEFAULT 0, kept INTEGER DEFAULT 0)")
         db.execSQL("CREATE TABLE flag (id TEXT PRIMARY KEY, title TEXT, due_date TEXT, done INTEGER DEFAULT 0, created_at INTEGER, deleted INTEGER DEFAULT 0)")
@@ -201,6 +201,12 @@ private class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "diary
         if (old < 4) {
             // 3 -> 4：记忆浮现加 demo 标记，跟「示例」那套两道锁对齐
             runCatching { db.execSQL("ALTER TABLE memory ADD COLUMN demo INTEGER DEFAULT 0") }
+        }
+        if (old < 5) {
+            // 4 -> 5：今日一字也加 demo 标记，不再按「熬」这个字认示例。
+            // 老版本示例那条「熬」连原因一起认（字和原因都对上才算），用户自己选的「熬」原因不同，不会被标成示例
+            runCatching { db.execSQL("ALTER TABLE one_char ADD COLUMN demo INTEGER DEFAULT 0") }
+            db.execSQL("UPDATE one_char SET demo=1 WHERE ch='熬' AND reason='期末周，大家都在熬。'")
         }
     }
 }
@@ -343,7 +349,8 @@ class SqlRepo(ctx: Context) : Repo {
 
     override fun saveChar(dateKey: String, ch: String, reason: String) {
         val now = System.currentTimeMillis()
-        val cv = ContentValues().apply { put("ch", ch); put("reason", reason); put("updated_at", now) }
+        // 他自己定下的字就不算示例了（跟记忆浮现同理），清示例时不会碰他选的那一天
+        val cv = ContentValues().apply { put("ch", ch); put("reason", reason); put("updated_at", now); put("demo", 0) }
         if (char(dateKey) == null) { cv.put("date_key", dateKey); db.insert("one_char", null, cv) }
         else db.update("one_char", cv, "date_key=?", arrayOf(dateKey))
         log("char:$dateKey", "upsert", now)
@@ -761,24 +768,9 @@ class SqlRepo(ctx: Context) : Repo {
         prefs.edit().putBoolean("demo_id_migrated", true).apply()
     }
 
-    override fun seedDemoIfEmpty(force: Boolean) {
-        if (force) {
-            // 重新载入示例：只把被清掉的示例补回来，自己写的一条不动
-            seedDemoRows()
-            prefs.edit().putBoolean("demo_seeded", true).apply()
-            return
-        }
-        if (prefs.getBoolean("demo_seeded", false)) {
-            // 老用户：记忆浮现是后加的，之前那批示例里没有它，这里单独补一次
-            if (!prefs.getBoolean("demo_mem_seeded", false)) {
-                seedDemoMemories(System.currentTimeMillis())
-                prefs.edit().putBoolean("demo_mem_seeded", true).apply()
-            }
-            return
-        }
-        if (entryCount() > 0) { prefs.edit().putBoolean("demo_seeded", true).apply(); return }
+    override fun loadDemo() {
+        // 手动载入示例：只把缺的补上，自己写的一条不动
         seedDemoRows()
-        prefs.edit().putBoolean("demo_seeded", true).putBoolean("demo_mem_seeded", true).apply()
     }
 
     /** 示例数据带 demo- 前缀的固定 id，方便「只清示例」和「补回来」都认得出来 */
@@ -833,11 +825,11 @@ class SqlRepo(ctx: Context) : Repo {
             }
             db.insert("entry", null, cv)
         }
-        // 今日一字：熬
+        // 今日一字：熬（demo=1，清示例只认这个标记，不按字认）
         if (char(fmt.format(Date())) == null) {
             val cvChar = ContentValues().apply {
                 put("date_key", fmt.format(Date())); put("ch", "熬"); put("reason", "期末周，大家都在熬。")
-                put("updated_at", now)
+                put("updated_at", now); put("demo", 1)
             }
             db.insert("one_char", null, cvChar)
         }
@@ -925,25 +917,22 @@ class SqlRepo(ctx: Context) : Repo {
     }
 
     override fun clearDemo(): Int {
-        // 只删示例（id 是 demo- 开头的），自己写的一条不动。
+        // 只删示例：id 以 demo- 开头，或者 demo 字段等于 1，自己写的一条不动。
         // 记忆浮现的示例也要清，不然照片留着看着像没清干净；图片文件不删，重载时直接复用。
         var n = 0
         listOf("entry", "letter", "burn", "flag", "memory").forEach { table ->
             // 两道锁：id 以 demo- 开头，或者 demo 字段等于 1。对上任意一道就算示例
             val demoCol = if (table == "memory") " OR demo=1" else ""
-            val c = db.query(table, arrayOf("id"), "id LIKE 'demo-%'$demoCol", null, null, null, null)
-            val ids = mutableListOf<String>()
-            c.use { while (it.moveToNext()) ids.add(it.getString(0)) }
-            n += ids.size
+            db.rawQuery("SELECT COUNT(*) FROM $table WHERE id LIKE 'demo-%'$demoCol", null).use {
+                if (it.moveToFirst()) n += it.getInt(0)
+            }
             db.execSQL("DELETE FROM $table WHERE id LIKE 'demo-%'$demoCol")
         }
-        val before = char(fmt.format(Date()))
-        if (before != null) {
-            // 今日一字如果是示例那个「熬」，也一起清掉
-            db.execSQL("DELETE FROM one_char WHERE ch='熬'")
-            n += 1
+        // 今日一字只认 demo 标记：用户自己真选过「熬」的那一天，不算示例、不删
+        db.rawQuery("SELECT COUNT(*) FROM one_char WHERE demo=1", null).use {
+            if (it.moveToFirst()) n += it.getInt(0)
         }
-        prefs.edit().putBoolean("demo_seeded", true).putBoolean("demo_mem_seeded", true).apply()
+        db.execSQL("DELETE FROM one_char WHERE demo=1")
         return n
     }
 
@@ -955,8 +944,8 @@ class SqlRepo(ctx: Context) : Repo {
                 if (it.moveToFirst()) n += it.getInt(0)
             }
         }
-        // 今日一字的示例是那个「熬」，本机没有 demo 列，按字认
-        db.rawQuery("SELECT COUNT(*) FROM one_char WHERE ch='熬'", null).use {
+        // 今日一字的示例也按 demo 标记数
+        db.rawQuery("SELECT COUNT(*) FROM one_char WHERE demo=1", null).use {
             if (it.moveToFirst()) n += it.getInt(0)
         }
         return n
@@ -975,7 +964,6 @@ class SqlRepo(ctx: Context) : Repo {
         db.execSQL("DELETE FROM flag")
         db.execSQL("DELETE FROM memory")
         db.execSQL("DELETE FROM change_log")
-        prefs.edit().putBoolean("demo_seeded", true).apply()
     }
 
     private fun log(id: String, op: String, at: Long) {
@@ -997,7 +985,7 @@ class SqlRepo(ctx: Context) : Repo {
 object Store {
     @Volatile private var instance: Repo? = null
     fun get(ctx: Context): Repo = instance ?: synchronized(this) {
-        instance ?: SqlRepo(ctx).also { it.migrateDemoIds(); it.seedDemoIfEmpty(); instance = it }
+        instance ?: SqlRepo(ctx).also { it.migrateDemoIds(); instance = it }
     }
 }
 

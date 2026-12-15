@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.8.6.2"
+const val CURRENT_VERSION = "v1.8.6.3"
 
 data class Release(
     val version: String,
@@ -15,6 +15,14 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.8.6.3", "12-15", listOf(
+            "「清除示例」不再按「熬」这个字认：你自己真定过「熬」的那一天，清示例时不会跟着被删；只有载入进去的示例才会被清",
+            "示例不再在第一次打开时自动塞进来：新装是干净的空白，想看示例就到设置里点「载入示例」，跟「清除示例」配成一对",
+            "设置里「示例数据」那行现在有就数得出来、没有就写「现在没有示例」，跟实际对得上",
+            "已经装在手机上的旧示例原地不动，点「清除示例」还是能一次清干净"
+        )
+    ),
     Release(
         "v1.8.6.2", "12-15", listOf(
             "「从电脑拉取」之前会先把本机数据整份备份到应用里，最多留最近 5 份；备份没写成就不下载，本机不动",

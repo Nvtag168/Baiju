@@ -12,8 +12,8 @@ android {
         applicationId = "com.ren.baiju"
         minSdk = 26
         targetSdk = 36
-        versionCode = 218
-        versionName = "v1.8.6.2"
+        versionCode = 219
+        versionName = "v1.8.6.3"
     }
 
 
