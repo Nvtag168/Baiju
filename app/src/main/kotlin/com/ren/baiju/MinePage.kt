@@ -304,7 +304,13 @@ fun MinePage() {
 
     Box(Modifier.fillMaxSize()) {
     DiaryScreen {
-        PageHead("白驹 · 我的", "写下来的，都还算数。", index = 0) {
+        // 页头那块墨撤了，数写进标题下面那行小字：一页不再顶一块黑，
+        // 这一页真正的主角是下面那张印满朱印的日印
+        PageHead(
+            "白驹 · 我的",
+            "$shownCount 篇" + if (streak > 0) " · 连续 $streak 天" else " · 今天还没写",
+            index = 0
+        ) {
             Box(
                 Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(T.surface)
                     .border(1.dp, T.hair, RoundedCornerShape(12.dp))
@@ -315,48 +321,8 @@ fun MinePage() {
             }
         }
 
-        // 原型 05 hero 墨卡
-        Column(
-            Modifier.fallingIn(1).fillMaxWidth()
-                .inkCard()
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("$shownCount", fontSize = 52.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                    color = T.onDeep, lineHeight = 54.sp)
-                Spacer(Modifier.width(6.dp))
-                Text("篇", fontSize = 14.sp, color = T.onDeep2, modifier = Modifier.padding(bottom = 8.dp))
-                // 右上原来印「白 驹」三个宽字距的字，和上面的页标题「白驹 · 我的」重复，撤了。
-                // 位置让给连续天数：一个数在左、一句话在右，这一行才铺得开，不会右边空一大块
-                Spacer(Modifier.weight(1f))
-                if (streak > 0) Text("连续 $streak 天", fontSize = 13.sp, color = T.onDeep2,
-                    modifier = Modifier.padding(bottom = 9.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (streak > 0) "写到今天，一天没断过" else "写到今天 · 今天还没写",
-                fontSize = 12.5.sp, color = T.onDeep2
-            )
-            Spacer(Modifier.height(14.dp))
-            // 十二小段刻度：一年十二格，写了就点亮。比「x/365」多一件事 ——
-            // 一眼看出哪几个月空着，不用在脑子里做除法。
-            // 不做成通栏的等分长条：那会读成一条虚线。十二个小短柱，右对齐，才像刻度
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("这一年的字", fontSize = 11.sp, color = T.onDeep3)
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    repeat(12) { i ->
-                        val on = monthDays[i] > 0
-                        Box(
-                            Modifier.size(width = 4.dp, height = 9.dp)
-                                .clip(RoundedCornerShape(1.5.dp))
-                                .background(T.onDeep.copy(if (on) 0.72f else 0.16f))
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+        // 这一年写了哪几个月的那排小刻度，跟着墨卡一起撤了：
+        // 下面日印网格本身就是按月一格一格盖出来的，再给一排小柱是同一个信息说两遍
 
         var wallYear by rememberSaveable { mutableStateOf(false) }
         // 全年视图里点开的那一枚月印。0 = 还是十二枚总览

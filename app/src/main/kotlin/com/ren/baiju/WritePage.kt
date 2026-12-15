@@ -65,19 +65,21 @@ fun WritePage() {
 
     DiaryScreen {
         // ① 首行是日期，不是巨标题 —— 原型 01 屏第一行就是「十二月九日 · 周三」，
-        // 一行衬线、宽字距（letter-spacing:.22em）的日期，右边一行小字
+        // 一行衬线、宽字距（letter-spacing:.22em）的日期，右边那枚白驹朱印
         Row(
-            Modifier.fallingIn(0).fillMaxWidth().padding(bottom = 14.dp),
-            verticalAlignment = Alignment.Bottom
+            Modifier.fallingIn(0).fillMaxWidth().padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 cnDateLabel(todayKey),
                 fontSize = 13.sp, fontFamily = T.serif, letterSpacing = 3.sp, color = T.sub
             )
             Spacer(Modifier.weight(1f))
+            // 印章从墨卡里挪到日期这一行的右端：它本来是盖章的位置，孤零零悬在题头右边反而散了
+            if (Toggles.oneChar) SealName("白驹", Modifier.padding(end = 2.dp))
         }
 
-        // ② 墨卡：时刻轨 + 今日一字 + 白驹朱印（原型 .hero.ink，底 #2C2721）
+        // ② 题头：今日一字。不套卡、不铺黑底，直接落在纸上
         if (Toggles.oneChar) {
             OneCharInkCard(repo = repo, dateKey = todayKey, index = 1)
             Spacer(Modifier.height(16.dp))
@@ -559,45 +561,44 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         haptic()
     }
 
+    // 题头不再套黑卡：一页只留一个焦点 —— 下面那张写字的纸卡才是焦点。
+    // 这块只说明「今天落哪个字」，直接落在纸底上，连卡边都不给
     Column(
         Modifier.fallingIn(index).fillMaxWidth()
-            .inkCard()
-            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .padding(horizontal = 2.dp, vertical = 4.dp)
     ) {
         // 顶上那排时刻刻度去掉了：黄点在墨底上跳，看着像没对齐的进度条，跟「今天落一个字」没关系
         Row(verticalAlignment = Alignment.Top) {
-            // 这块墨是页面的题头，不是主角：压成一条横带，日记正文才是这一屏最大的东西
             Box(Modifier.height(58.dp), contentAlignment = Alignment.CenterStart) {
                 if (ch.isNotEmpty()) {
                     // 一张卡里只留一个字，所以字要够大：52sp 撑住这条题头，不用别的装饰
                     Text(ch, fontSize = 52.sp, fontFamily = T.calli,
-                        color = T.onDeep, lineHeight = 52.sp,
+                        color = T.ink, lineHeight = 52.sp,
                         modifier = Modifier.clickable { chDraft = ""; writing = true })
                 } else {
                     Column {
                         Text("今日还没落字", fontSize = 20.sp, fontFamily = T.serif,
-                            color = T.onDeep2)
+                            color = T.ink2)
                         Spacer(Modifier.height(7.dp))
                         // 只留一行。原来两行，第二行又小又灰，和上一行同构，读着像提示条
                         Text("写一个字，今天就算落下了。", fontSize = 12.sp,
-                            color = T.onDeep3, lineHeight = 18.sp)
+                            color = T.sub, lineHeight = 18.sp)
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            SealName("白驹", Modifier.padding(top = 2.dp))
+            // 朱印搬去日期那一行右端了，这里不再放第二枚
         }
         // 标签和理由并成一行：以前「今日一字」和理由两行小灰字，同一张卡里两行同构，谁也记不住
         if (ch.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("今日一字", fontSize = 11.sp, color = T.onDeep3, letterSpacing = 0.6.sp)
+                Text("今日一字", fontSize = 11.sp, color = T.sub, letterSpacing = 0.6.sp)
                 val reason = oc?.reason.orEmpty()
                 if (reason.isNotBlank()) {
-                    Text(" · ", fontSize = 11.sp, color = T.onDeep3)
+                    Text(" · ", fontSize = 11.sp, color = T.sub)
                     // 理由用衬线，和上面的标签拉开：一句人话，不是一行说明
                     Text(reason, fontSize = 12.5.sp, fontFamily = T.serif,
-                        color = T.onDeep2, maxLines = 1,
+                        color = T.ink2, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f))
                 }
@@ -606,11 +607,11 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         Spacer(Modifier.height(10.dp))
         // 三颗按钮收成一行小字：这块是页面的题头，不是操作面板 —— 一屏该占面积的是那篇日记
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("自己写", fontSize = 11.sp, color = T.onDeep3,
+            Text("自己写", fontSize = 11.sp, color = T.sub,
                 modifier = Modifier.clickable { chDraft = ""; writing = true })
-            Text(" · ", fontSize = 11.sp, color = T.onDeep3)
+            Text(" · ", fontSize = 11.sp, color = T.sub)
             Text(if (ch.isEmpty()) "随一个" else "换一个字", fontSize = 11.sp,
-                color = if (Toggles.charPool && pool.isNotEmpty()) T.onDeep3 else T.onDeep3.copy(0.5f),
+                color = if (Toggles.charPool && pool.isNotEmpty()) T.sub else T.sub.copy(0.5f),
                 modifier = Modifier.clickable(enabled = Toggles.charPool && pool.isNotEmpty()) {
                     // 同一天按日期取，不会点一下换一个；第二天自己变
                     val seed = kotlin.math.abs(dateKey.hashCode())
@@ -618,9 +619,9 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                     val next = if (pick == ch) pool[(seed + 1) % pool.size] else pick
                     saveChar(next)
                 })
-            Text(" · ", fontSize = 11.sp, color = T.onDeep3)
+            Text(" · ", fontSize = 11.sp, color = T.sub)
             Text("写一句理由", fontSize = 11.sp,
-                color = if (ch.isNotEmpty()) T.onDeep3 else T.onDeep3.copy(0.5f),
+                color = if (ch.isNotEmpty()) T.sub else T.sub.copy(0.5f),
                 modifier = Modifier.clickable(enabled = ch.isNotEmpty()) {
                     draft = oc?.reason.orEmpty()
                     editing = true
@@ -632,10 +633,10 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
         }
         if (!Toggles.charPool) {
             Spacer(Modifier.height(8.dp))
-            Text("字池关了，想换字只能自己写。", fontSize = 11.sp, color = T.onDeep3)
+            Text("字池关了，想换字只能自己写。", fontSize = 11.sp, color = T.sub)
         } else if (pool.isEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("字池空了，去设置里加几个字。", fontSize = 11.sp, color = T.onDeep3)
+            Text("字池空了，去设置里加几个字。", fontSize = 11.sp, color = T.sub)
         }
     }
 

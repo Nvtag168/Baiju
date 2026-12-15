@@ -113,34 +113,11 @@ fun LettersSection(repo: Repo, index: Int = 0) {
         return
     }
 
-    // 墨卡独立一张，信封列表另起一张白卡。
-    // 试过把黑白两块拼成一张卡：卡里那道黑白的接缝怎么看都像印歪了，墨就得是墨、纸就得是纸
+    // 顶上那块墨撤了：五页页头各压一块黑，读起来像每页都顶着同一个仪表盘。
+    // 这一页要说的事，信封卡标题那行「2 封 · 按解锁日排」已经说完了，页头不再重复
     val lockedLetters = letters.filter { dayKeyOf(it.unlockAt) > todayKey }
     val readable = letters.filter { dayKeyOf(it.unlockAt) <= todayKey }
     val nearest = lockedLetters.minByOrNull { it.unlockAt }
-    Column(
-        Modifier.fallingIn(index).fillMaxWidth().inkCard().padding(horizontal = 20.dp, vertical = 18.dp)
-    ) {
-        Text("时光信件", fontSize = 12.sp, color = T.onDeep3, letterSpacing = 0.3.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("${lockedLetters.size}", fontSize = 52.sp, fontFamily = T.serif, fontWeight = FontWeight.Bold,
-                color = T.onDeep, lineHeight = 54.sp)
-            Spacer(Modifier.width(6.dp))
-            Text("封未拆", fontSize = 14.sp, color = T.onDeep2, modifier = Modifier.padding(bottom = 8.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            when {
-                letters.isEmpty() -> "还没有信。给未来的自己写句话，定个日子再打开。"
-                nearest != null -> "共 ${letters.size} 封 · ${readable.size} 封已解锁可读 · 最近一封还有 ${daysLeft(nearest.unlockAt, System.currentTimeMillis())} 天到期"
-                else -> "共 ${letters.size} 封 · 都已解锁可读"
-            },
-            fontSize = 12.5.sp, color = T.onDeep2, lineHeight = 19.sp
-        )
-    }
-    // 拆成两张卡之后，缝要够：8dp 那张还是连在一起，16dp 才读得出是墨在上、纸在下
-    Spacer(Modifier.height(16.dp))
 
     // 信封 + 写信入口装在同一个白卡里，卡里第一行就是它的名字
     Column(Modifier.fillMaxWidth().paperCard()) {
@@ -152,7 +129,8 @@ fun LettersSection(repo: Repo, index: Int = 0) {
                 color = T.ink, letterSpacing = 0.4.sp)
             Spacer(Modifier.weight(1f))
             Text(
-                if (letters.isEmpty()) "空的" else "${letters.size} 封 · 按解锁日排",
+                // 页头已经写了「共 2 封」，这里再说一遍「2 封」是第三遍，只留排序说明
+                if (letters.isEmpty()) "空的" else "按解锁日排",
                 fontSize = Type.tiny, color = T.sub.copy(0.8f)
             )
         }
