@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.8.6.7"
+const val CURRENT_VERSION = "v1.8.6.8"
 
 data class Release(
     val version: String,
@@ -15,6 +15,14 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release(
+        "v1.8.6.8", "12-15", listOf(
+            "日记页顶上那三件事原来是「自己写 · 随一个 · 写一句理由」一行灰字，跟旁边的说明同色同重，看着像说明文，点了才发现是按钮——功能在上面，但人看不见",
+            "现在改成三颗按钮：「写一个字」朱红实心，「随一个」「写一句理由」浅底。有字的时候第一颗变成「换一个字」",
+            "「写一句理由」要先有字才能按，没字的时候是灰的",
+            "「写一个字，今天就算落下了。」这句提示删了，按钮自己会说话"
+        )
+    ),
     Release(
         "v1.8.6.7", "12-15", listOf(
             "五页页头那块深色卡全撤了。以前每页顶上都是一块黑，翻到哪页都像顶着一个仪表盘，跟这页要写的东西没关系",

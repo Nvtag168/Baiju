@@ -579,10 +579,8 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                     Column {
                         Text("今日还没落字", fontSize = 20.sp, fontFamily = T.serif,
                             color = T.ink2)
-                        Spacer(Modifier.height(7.dp))
-                        // 只留一行。原来两行，第二行又小又灰，和上一行同构，读着像提示条
-                        Text("写一个字，今天就算落下了。", fontSize = 12.sp,
-                            color = T.sub, lineHeight = 18.sp)
+                        // 「写一个字，今天就算落下了。」这句删了：下面那颗朱红按钮自己会说话，
+                        // 一句提示加一个按钮讲同一件事，是两遍
                     }
                 }
             }
@@ -604,28 +602,49 @@ private fun OneCharInkCard(repo: Repo, dateKey: String, index: Int = 1) {
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        // 三颗按钮收成一行小字：这块是页面的题头，不是操作面板 —— 一屏该占面积的是那篇日记
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("自己写", fontSize = 11.sp, color = T.sub,
-                modifier = Modifier.clickable { chDraft = ""; writing = true })
-            Text(" · ", fontSize = 11.sp, color = T.sub)
-            Text(if (ch.isEmpty()) "随一个" else "换一个字", fontSize = 11.sp,
-                color = if (Toggles.charPool && pool.isNotEmpty()) T.sub else T.sub.copy(0.5f),
-                modifier = Modifier.clickable(enabled = Toggles.charPool && pool.isNotEmpty()) {
-                    // 同一天按日期取，不会点一下换一个；第二天自己变
-                    val seed = kotlin.math.abs(dateKey.hashCode())
-                    val pick = pool[seed % pool.size]
-                    val next = if (pick == ch) pool[(seed + 1) % pool.size] else pick
-                    saveChar(next)
-                })
-            Text(" · ", fontSize = 11.sp, color = T.sub)
-            Text("写一句理由", fontSize = 11.sp,
-                color = if (ch.isNotEmpty()) T.sub else T.sub.copy(0.5f),
-                modifier = Modifier.clickable(enabled = ch.isNotEmpty()) {
-                    draft = oc?.reason.orEmpty()
-                    editing = true
-                })
+        Spacer(Modifier.height(12.dp))
+        // 这三件事原来收成一行 11sp 灰字「自己写 · 随一个 · 写一句理由」，
+        // 和上面那句提示同色同重，看着像说明文，点了才发现是按钮 —— 功能等于没露出来。
+        // 换成三颗小胶囊：写字那颗朱红实心当主按钮，另两颗浅底
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.clip(RoundedCornerShape(T.rChip)).background(T.brand)
+                    .pressClickable { chDraft = ""; writing = true }
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(if (ch.isEmpty()) "写一个字" else "换一个字", fontSize = 12.sp,
+                    color = Color.White, fontWeight = FontWeight.Medium)
+            }
+            val poolOn = Toggles.charPool && pool.isNotEmpty()
+            Box(
+                Modifier.clip(RoundedCornerShape(T.rChip))
+                    .background(T.surface2.copy(if (poolOn) 1f else 0.55f))
+                    .then(
+                        if (poolOn) Modifier.pressClickable {
+                            // 同一天按日期取，不会点一下换一个；第二天自己变
+                            val seed = kotlin.math.abs(dateKey.hashCode())
+                            val pick = pool[seed % pool.size]
+                            val next = if (pick == ch) pool[(seed + 1) % pool.size] else pick
+                            saveChar(next)
+                        } else Modifier
+                    )
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text("随一个", fontSize = 12.sp, color = T.sub.copy(if (poolOn) 1f else 0.45f))
+            }
+            Box(
+                Modifier.clip(RoundedCornerShape(T.rChip))
+                    .background(T.surface2.copy(if (ch.isNotEmpty()) 1f else 0.55f))
+                    .then(
+                        if (ch.isNotEmpty()) Modifier.pressClickable {
+                            draft = oc?.reason.orEmpty()
+                            editing = true
+                        } else Modifier
+                    )
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text("写一句理由", fontSize = 12.sp, color = T.sub.copy(if (ch.isNotEmpty()) 1f else 0.45f))
+            }
         }
         if (note.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
