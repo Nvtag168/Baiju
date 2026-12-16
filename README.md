@@ -1,8 +1,10 @@
-# 白驹
+# 白驹 · 日记
+
+> 如果今天只能留一个字，你会选哪个？
+
+挑一个字留在字墙上，或写下几篇长短不一的日记。想把今天的心情留到明年，就给未来的自己写一封信。
 
 v1.8.7.0 · versionCode 226 · `com.ren.baiju` · Android 8.0 及以上
-
-白驹是一款以每日一字和长短日记为主的 Android 日记应用。
 
 ## 日常使用
 
@@ -39,3 +41,7 @@ Ma Shan Zheng 2.003 的版权和许可见 [SIL Open Font License 1.1](LICENSE-Ma
 Windows 可用 `./gradlew.bat`。Debug 使用开发机调试签名。Release 默认生成未签名 APK。Windows 发布脚本 `./build.ps1` 使用 Build Tools 36.0.0，需配置 ANDROID_HOME 和指向仓库外目录的 ANDROID_SIGNING_DIR。脚本读取 `baiju.p12`（别名 release）和 `baiju.pass`，签名、验签后将 APK 和 SHA-256 校验值写入 release 目录。
 
 本版起使用独立发布签名，无法直接覆盖旧签名版。卸载会清除本地数据。后续更新请使用同一发布签名。
+
+---
+
+灰风停的 Android 工具箱　**白驹** · [砚台](https://github.com/Nvtag168/Yantai) · [攻玉](https://github.com/Nvtag168/Gongyu) · [起居](https://github.com/Nvtag168/Qiju) · [度衡](https://github.com/Nvtag168/Duheng)
