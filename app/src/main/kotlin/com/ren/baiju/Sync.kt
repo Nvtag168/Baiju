@@ -22,7 +22,7 @@ import kotlinx.coroutines.coroutineScope
 /**
  * 手机端同步：连电脑数据中心（同一 WiFi）。
  * - 上传：把本机全量数据发给电脑，按"谁新听谁"合并
- * - 下载：从电脑拉全量数据，按"谁新听谁"合并进本机
+ * - 下载：下载先校验和备份，再替换日记等表，照片记录按编号合并
  */
 object Sync {
     // 上传公开仓库前把口令和内网 IP 换成占位符；你本机的真实值存在手机 SharedPreferences 里，不受影响
@@ -320,33 +320,6 @@ object Sync {
         }
     }
 
-    /**
-     * 回包自检：下载会先清空本机这几张表，所以缺哪一类都必须拦下来，不能「照删」。
-     * entries 一条都没有、或者某一行连 id 都没有，都算结构不对。
-     * 返回 null 表示可以往下写；否则返回给用户看的原因。
-     */
-    private fun checkPayload(data: Map<*, *>): String? {
-        fun rows(key: String, allowEmpty: Boolean): String? {
-            val v = data[key] ?: return "电脑回包里没有「$key」"
-            val l = v as? List<*> ?: return "电脑回包里「$key」的结构不对"
-            if (!allowEmpty && l.isEmpty()) return "电脑回包里日记是空的"
-            val bad = l.any { row ->
-                val m = row as? Map<*, *> ?: return@any true
-                m["id"]?.toString().isNullOrBlank()
-            }
-            if (bad) return "电脑回包里「$key」的结构不对"
-            return null
-        }
-        rows("entries", allowEmpty = false)?.let { return it }
-        rows("letters", allowEmpty = true)?.let { return it }
-        rows("burns", allowEmpty = true)?.let { return it }
-        rows("flags", allowEmpty = true)?.let { return it }
-        val chars = data["chars"] ?: return "电脑回包里没有「chars」"
-        val charsMap = chars as? Map<*, *> ?: return "电脑回包里「chars」的结构不对"
-        if (charsMap.values.any { it !is Map<*, *> }) return "电脑回包里「chars」的结构不对"
-        return null
-    }
-
     private fun jsonToMap(o: JSONObject): Map<String, Any> {
         val m = mutableMapOf<String, Any>()
         val it = o.keys()
@@ -358,7 +331,7 @@ object Sync {
                     val x = v.get(i)
                     if (x is JSONObject) jsonToMap(x) else x
                 }
-                JSONObject.NULL -> ""
+                JSONObject.NULL -> continue
                 else -> v
             }
         }

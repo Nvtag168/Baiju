@@ -12,10 +12,9 @@ android {
         applicationId = "com.ren.baiju"
         minSdk = 26
         targetSdk = 36
-        versionCode = 225
-        versionName = "v1.8.6.9"
+        versionCode = 226
+        versionName = "v1.8.7.0"
     }
-
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -27,9 +26,6 @@ android {
     }
 
     buildTypes {
-        debug {
-
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -37,12 +33,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-
         }
     }
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

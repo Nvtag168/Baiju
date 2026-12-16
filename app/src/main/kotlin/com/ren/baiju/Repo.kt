@@ -288,6 +288,17 @@ class SqlRepo(ctx: Context) : Repo {
      * 被并掉的只置 deleted=1 —— 软删，合错了还能从库里捞回来。
      */
     override fun mergeDay(dateKey: String): Boolean {
+        db.beginTransaction()
+        try {
+            val merged = mergeDayLocked(dateKey)
+            db.setTransactionSuccessful()
+            return merged
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun mergeDayLocked(dateKey: String): Boolean {
         val list = entriesOfDay(dateKey).sortedBy { it.createdAt }
         if (list.size < 2) return false
         val main = list.first()
@@ -655,7 +666,7 @@ class SqlRepo(ctx: Context) : Repo {
                 put("updated_at", num(m["updatedAt"]))
                 put("deleted", integer(m["deleted"]))
             }
-            db.insertWithOnConflict("entry", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertOrThrow("entry", null, cv)
         }
         (data["chars"] as? Map<*, *>)?.forEach { (k, v) ->
             val m = v as? Map<*, *> ?: return@forEach
@@ -665,7 +676,7 @@ class SqlRepo(ctx: Context) : Repo {
                 put("reason", str(m["reason"]))
                 put("updated_at", num(m["updatedAt"]))
             }
-            db.insert("one_char", null, cv)
+            db.insertOrThrow("one_char", null, cv)
         }
         (data["letters"] as? List<*>)?.forEach { o ->
             val m = o as? Map<*, *> ?: return@forEach
@@ -675,7 +686,7 @@ class SqlRepo(ctx: Context) : Repo {
                 put("unlock_at", num(m["unlockAt"])); put("created_at", num(m["createdAt"]))
                 put("updated_at", num(m["updatedAt"], num(m["createdAt"]))); put("deleted", integer(m["deleted"]))
             }
-            db.insert("letter", null, cv)
+            db.insertOrThrow("letter", null, cv)
         }
         (data["burns"] as? List<*>)?.forEach { o ->
             val m = o as? Map<*, *> ?: return@forEach
@@ -684,7 +695,7 @@ class SqlRepo(ctx: Context) : Repo {
                 put("body", str(m["body"])); put("unlock_at", num(m["unlockAt"]))
                 put("created_at", num(m["createdAt"])); put("deleted", integer(m["deleted"]))
             }
-            db.insert("burn", null, cv)
+            db.insertOrThrow("burn", null, cv)
         }
         (data["flags"] as? List<*>)?.forEach { o ->
             val m = o as? Map<*, *> ?: return@forEach
@@ -693,7 +704,7 @@ class SqlRepo(ctx: Context) : Repo {
                 put("title", str(m["title"])); put("due_date", str(m["dueDate"]))
                 put("done", integer(m["done"])); put("created_at", num(m["createdAt"])); put("deleted", integer(m["deleted"]))
             }
-            db.insert("flag", null, cv)
+            db.insertOrThrow("flag", null, cv)
         }
         // 记忆浮现：不清表，按 id 覆盖。照片本身在电脑上，本机没有文件的就只留记录
         (data["memories"] as? List<*>)?.forEach { o ->

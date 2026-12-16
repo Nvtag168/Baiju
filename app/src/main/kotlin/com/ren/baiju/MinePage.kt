@@ -518,7 +518,7 @@ private fun SettingsOverlay(repo: Repo, version: Int, onVersion: () -> Unit, onC
                 Spacer(Modifier.height(8.dp))
                 Text("白驹 $CURRENT_VERSION", fontSize = Type.bodyS, color = T.ink2)
                 Spacer(Modifier.height(4.dp))
-                Text("白驹过隙，写下来就留住了。数据只存本机，不上传、不外传。", fontSize = Type.sub, color = T.sub, lineHeight = 20.sp)
+                Text("白驹过隙，写下来就留住了。数据保存在本机，可手动同步到电脑。", fontSize = Type.sub, color = T.sub, lineHeight = 20.sp)
             }
             Column(Modifier.fallingIn(4).fillMaxWidth().paperCard()
                 .border(1.dp, T.hair, RoundedCornerShape(T.rCard)).padding(18.dp)) {

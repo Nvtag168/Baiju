@@ -6,7 +6,7 @@ package com.ren.baiju
  */
 
 /** 当前版本，和 app/build.gradle.kts 里的 versionName 保持一致 */
-const val CURRENT_VERSION = "v1.8.6.9"
+const val CURRENT_VERSION = "v1.8.7.0"
 
 data class Release(
     val version: String,
@@ -15,6 +15,10 @@ data class Release(
 )
 
 val RELEASES: List<Release> = listOf(
+    Release("v1.8.7.0", "12-16", listOf(
+        "下载前检查日记内容和重复编号，跨日合并中断后不会重复追加段落。",
+        "本版启用独立发布签名。后续更新请使用相同签名的安装包。"
+    )),
     Release(
         "v1.8.6.9", "12-15", listOf(
             "页头那块卡回来了，但不再是墨色：改成跟纸面同一种料的浅纸卡，压一道细边、不浮起来，墨字和朱印照旧压在上面",
